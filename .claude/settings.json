@@ -63,6 +63,7 @@
       "Bash(cargo publish*)",
       "Bash(twine upload*)",
       "Bash(gh release create*)",
+      "Bash(glab release create*)",
       "Bash(pip install*)",
       "Bash(npm install*)",
       "Bash(brew install*)",
