@@ -36,7 +36,10 @@ if [[ ! -f "$AGENTS_MD" ]]; then
   exit 0
 fi
 
-if ! grep -qE '^\*\*Фаза:\*\*.*autonomous_mode:\s*enabled' "$AGENTS_MD" 2>/dev/null; then
+# Шаблонная строка §0 содержит пример «autonomous_mode: enabled» внутри
+# HTML-комментария — вырезаем комментарии до grep, иначе режим ложно считается
+# включённым на нетронутом шаблоне (false-pass предохранителя).
+if ! sed 's/<!--.*-->//' "$AGENTS_MD" 2>/dev/null | grep -qE '^\*\*Фаза:\*\*.*autonomous_mode:[[:space:]]*enabled'; then
   # Autonomous mode не включён — hook не вмешивается.
   exit 0
 fi
@@ -67,7 +70,15 @@ fi
 # -----------------------------------------------------------------------------
 
 if command -v gitleaks >/dev/null 2>&1; then
-  if ! gitleaks protect --staged --no-banner --redact >/dev/null 2>&1; then
+  # Новый CLI (v8.19+): `gitleaks git --staged`; `protect` — deprecated.
+  # Определяем поддерживаемый синтаксис по --help, чтобы не путать
+  # «команда неизвестна» с «найдены секреты».
+  if gitleaks git --help >/dev/null 2>&1; then
+    GITLEAKS_CMD=(gitleaks git --staged --no-banner --redact)
+  else
+    GITLEAKS_CMD=(gitleaks protect --staged --no-banner --redact)
+  fi
+  if ! "${GITLEAKS_CMD[@]}" >/dev/null 2>&1; then
     ERRORS+=("gitleaks: обнаружены секреты в staged-файлах")
   fi
 fi
@@ -88,7 +99,7 @@ if [[ -d "$REPO_ROOT/plans" ]]; then
       TEMPLATE.md|README.md) continue ;;
     esac
     # Пропускаем уже выполненные
-    if head -20 "$plan_file" | grep -qiE '(статус|status):\s*(выполнено|completed|done|закрыт)'; then
+    if head -20 "$plan_file" | grep -qiE '(статус|status):[[:space:]]*(выполнено|completed|done|закрыт)'; then
       continue
     fi
     ACTIVE_PLAN="$plan_file"
@@ -98,11 +109,13 @@ fi
 
 if [[ -n "$ACTIVE_PLAN" ]]; then
   # Ищем секцию "## Критерий приёмки"
-  if grep -qE '^##\s+Критерий приёмки' "$ACTIVE_PLAN"; then
+  # [[:space:]] вместо \s: BSD awk/grep на macOS не поддерживают \s,
+  # и проверка молча давала бы false-pass (см. autopilot-session-start.sh).
+  if grep -qE '^##[[:space:]]+Критерий приёмки' "$ACTIVE_PLAN"; then
     # Считаем невыполненные пункты [ ] (с пробелом) после этого заголовка
     UNCHECKED=$(awk '
-      /^##\s+Критерий приёмки/ {in_section=1; next}
-      /^##\s+/ && in_section {in_section=0}
+      /^##[[:space:]]+Критерий приёмки/ {in_section=1; next}
+      /^##[[:space:]]+/ && in_section {in_section=0}
       in_section && /^[[:space:]]*-[[:space:]]*\[ \]/ {count++}
       END {print count+0}
     ' "$ACTIVE_PLAN")

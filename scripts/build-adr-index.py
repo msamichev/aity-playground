@@ -17,6 +17,7 @@ https://about.gitlab.com/blog/solving-gitlabs-changelog-conflict-crisis/
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -35,7 +36,7 @@ def parse_adr(path: Path) -> dict | None:
     m = FILENAME_RE.match(path.name)
     if not m:
         return None
-    date_part, _time_part, slug = m.groups()
+    date_part, time_part, slug = m.groups()
     date_iso = f"{date_part[0:4]}-{date_part[4:6]}-{date_part[6:8]}"
 
     text = path.read_text(encoding="utf-8")
@@ -57,7 +58,7 @@ def parse_adr(path: Path) -> dict | None:
     if len(summary) > 160:
         summary = summary[:157].rstrip() + "..."
 
-    return {"date": date_iso, "slug": slug, "status": status, "summary": summary, "file": path.name}
+    return {"date": date_iso, "time": time_part, "slug": slug, "status": status, "summary": summary, "file": path.name}
 
 
 def build_index(adrs: list[dict]) -> str:
@@ -75,7 +76,7 @@ def build_index(adrs: list[dict]) -> str:
         return header + "_Пока ни одного ADR._\n"
 
     # Sort by date desc, then by slug.
-    adrs_sorted = sorted(adrs, key=lambda a: (a["date"], a["slug"]), reverse=True)
+    adrs_sorted = sorted(adrs, key=lambda a: (a["date"], a["time"], a["slug"]), reverse=True)
 
     rows = ["| Дата | Slug | Статус | Резюме |", "|---|---|---|---|"]
     for adr in adrs_sorted:
@@ -86,6 +87,11 @@ def build_index(adrs: list[dict]) -> str:
 
 
 def main() -> int:
+    # Корень методологии — родитель scripts/. Скрипт оперирует относительными
+    # путями (docs/adr/), поэтому фиксируем CWD независимо от места запуска
+    # (ручной прогон из подкаталога), как у gen-*.
+    os.chdir(Path(__file__).resolve().parent.parent)
+
     parser = argparse.ArgumentParser(description="Build docs/adr/INDEX.md from ADR files.")
     parser.add_argument(
         "--check",

@@ -99,6 +99,16 @@ fi
 # 4. Базовый commit SHA (точка отката) + опциональный тег
 # -----------------------------------------------------------------------------
 
+# Репозиторий без коммитов: git rev-parse HEAD упал бы сырым fatal под set -e.
+if ! git rev-parse --verify HEAD >/dev/null 2>&1; then
+  {
+    echo "❌ autopilot-preflight: в репозитории ещё нет коммитов."
+    echo "   Автономному режиму нужен базовый commit как точка отката."
+    echo "   Сделай первый коммит (git add … && git commit) и запусти снова."
+  } >&2
+  exit 2
+fi
+
 BASE_SHA="$(git rev-parse HEAD)"
 BASE_SHA_SHORT="$(git rev-parse --short HEAD)"
 
@@ -109,17 +119,49 @@ if [[ "$MAKE_TAG" -eq 1 ]]; then
 fi
 
 # -----------------------------------------------------------------------------
-# 5. Готовность авто-режима (warning, не блокер)
+# 5. Готовность авто-режима
 # -----------------------------------------------------------------------------
+# Stop hook — финальный предохранитель автономного прогона (критерий приёмки,
+# секреты, граф связок, защищённая ветка). Его отсутствие/нерегистрация для
+# autopilot — БЛОКЕР, а не warning: иначе прогон идёт без страховочной сетки
+# (находка H4 ревью). Обойти осознанно: AUTOPILOT_ALLOW_NO_STOPHOOK=1.
 
+ALLOW_NO_STOPHOOK="${AUTOPILOT_ALLOW_NO_STOPHOOK:-0}"
+
+# 5a. Скрипт Stop hook на месте?
+if [[ ! -x "$REPO_ROOT/scripts/stop-checklist.sh" ]]; then
+  if [[ "$ALLOW_NO_STOPHOOK" == "1" ]]; then
+    WARNINGS+=("scripts/stop-checklist.sh отсутствует/не исполняемый (обойдено AUTOPILOT_ALLOW_NO_STOPHOOK=1)")
+  else
+    {
+      echo "❌ autopilot-preflight: scripts/stop-checklist.sh отсутствует или не исполняемый."
+      echo "   Это финальный предохранитель автономного прогона — без него autopilot не стартует."
+      echo "   Восстанови скрипт (chmod +x) или, осознанно, обойди: AUTOPILOT_ALLOW_NO_STOPHOOK=1."
+    } >&2
+    exit 2
+  fi
+fi
+
+# 5b. Stop hook зарегистрирован в .claude/settings.local.json?
+SETTINGS_LOCAL="$REPO_ROOT/.claude/settings.local.json"
+if [[ ! -f "$SETTINGS_LOCAL" ]] || ! grep -q 'stop-checklist' "$SETTINGS_LOCAL" 2>/dev/null; then
+  if [[ "$ALLOW_NO_STOPHOOK" == "1" ]]; then
+    WARNINGS+=("Stop hook не зарегистрирован в .claude/settings.local.json (обойдено AUTOPILOT_ALLOW_NO_STOPHOOK=1)")
+  else
+    {
+      echo "❌ autopilot-preflight: Stop hook не зарегистрирован в .claude/settings.local.json."
+      echo "   Зарегистрируй hook 'Stop' → scripts/stop-checklist.sh (см. playbooks/autonomous-mode.md и"
+      echo "   .claude/templates/settings.local.json.example), либо обойди: AUTOPILOT_ALLOW_NO_STOPHOOK=1."
+    } >&2
+    exit 2
+  fi
+fi
+
+# 5c. Субагенты для four-gate review — warning (деградация ревью, не safety-блокер).
 if [[ ! -d "$REPO_ROOT/.claude/agents" ]] || [[ -z "$(ls -A "$REPO_ROOT/.claude/agents" 2>/dev/null || true)" ]]; then
   WARNINGS+=(".claude/agents/ пуст или отсутствует — four-gate review будет деградирован")
 elif [[ ! -f "$REPO_ROOT/.claude/agents/merge-coordinator.md" ]]; then
   WARNINGS+=(".claude/agents/merge-coordinator.md отсутствует — четвёртый гейт (структурные проверки ветки) не сработает")
-fi
-
-if [[ ! -x "$REPO_ROOT/scripts/stop-checklist.sh" ]]; then
-  WARNINGS+=("scripts/stop-checklist.sh отсутствует или не исполняемый — финальный Stop hook чеклист не сработает")
 fi
 
 # Напоминание про rebase (не блокер: origin может быть недоступен офлайн)

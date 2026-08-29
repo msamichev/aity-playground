@@ -24,7 +24,7 @@ if command -v pre-commit >/dev/null 2>&1; then
 else
   echo "  ⚠ pre-commit не установлен."
   echo "    Установка: pip install pre-commit  (или brew install pre-commit)."
-  echo "    После установки: pre-commit install --hook-type pre-commit --hook-type commit-msg"
+  echo "    После установки: pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push"
   echo "    Подробнее — /doctor."
   exit 1
 fi

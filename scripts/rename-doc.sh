@@ -155,4 +155,7 @@ if [[ -x "$REPO_ROOT/scripts/validate-links.sh" ]]; then
   "$REPO_ROOT/scripts/validate-links.sh"
 fi
 
-echo "✓ Готово. Закоммить изменения: git add -A && git commit -m \"docs: rename $old_basename → $new_basename\""
+# Поимённое добавление — правило AGENTS.md §4.3 (никаких git add -A).
+echo "✓ Готово. Закоммить изменения (затронутые файлы перечислены выше):"
+echo "  git add <новый-файл> <файлы-с-обновлёнными-ссылками> && git commit -m \"docs: rename $old_basename → $new_basename\""
+echo "  (git покажет точный список: git status --short)"

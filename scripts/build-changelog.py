@@ -20,6 +20,7 @@ Keep a Changelog (Added/Changed/Fixed/Removed/Deprecated/Security),
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -38,6 +39,7 @@ KEEPACHANGELOG_SECTIONS = (
 )
 
 SECTION_HEADER_RE = re.compile(r"^### (Added|Changed|Fixed|Removed|Deprecated|Security)\s*$")
+HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 
 
 def parse_fragment(path: Path) -> dict[str, list[str]]:
@@ -98,11 +100,21 @@ def render_block(version: str, date: str, merged: dict[str, list[str]]) -> str:
 
 def insert_after_unreleased(changelog_text: str, new_block: str) -> str:
     """Find `## [Unreleased]` and insert new_block right after its section
-    (leaving an empty [Unreleased] for future entries)."""
+    (leaving an empty [Unreleased] for future entries).
+
+    Guard: if [Unreleased] contains real entries (anything beyond HTML comments
+    and whitespace), abort — silently discarding them would lose history. The
+    team+ai rule (AGENTS.md §9) is fragments in changelogs/unreleased/, the
+    aggregating section stays empty."""
     # Match: ## [Unreleased] line, then everything up to (but not including) the
     # next `## [` heading or EOF.
+    # group1 — строка-заголовок [Unreleased] с переводом строки; group2 — тело
+    # до следующего заголовка `## [` в начале строки (MULTILINE) или конца файла.
+    # Раньше было `\s*\n` + lookahead `\n## \[`: `\s*` жадно съедал перевод
+    # строки, нужный lookahead'у, и пустая [Unreleased] БЕЗ HTML-комментария
+    # ложно захватывала следующий релиз → ложный «section not empty».
     pattern = re.compile(
-        r"(## \[Unreleased\]\s*\n)(.*?)(?=\n## \[|\Z)", re.DOTALL
+        r"(## \[Unreleased\][^\n]*\n)(.*?)(?=^## \[|\Z)", re.DOTALL | re.MULTILINE
     )
     m = pattern.search(changelog_text)
     if not m:
@@ -112,21 +124,50 @@ def insert_after_unreleased(changelog_text: str, new_block: str) -> str:
             file=sys.stderr,
         )
         sys.exit(2)
+    body = m.group(2)
+    if HTML_COMMENT_RE.sub("", body).strip():
+        print(
+            "error: section '## [Unreleased]' in CHANGELOG.md is not empty. "
+            "Move its entries to changelogs/unreleased/<slug>.md fragments "
+            "(AGENTS.md §9, one file = one record) and re-run. "
+            "Refusing to discard them silently.",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+    keep_body = body.rstrip("\n")  # preserve explanatory HTML comment, if any
     replacement = (
         m.group(1)  # '## [Unreleased]\n'
-        + "\n"  # empty body for future entries
+        + (keep_body + "\n\n" if keep_body.strip() else "\n")
         + new_block
     )
     return changelog_text[: m.start()] + replacement + changelog_text[m.end():]
 
 
-def git_rm(paths: list[Path]) -> None:
+def remove_fragments(paths: list[Path]) -> None:
+    """Удалить использованные фрагменты. Tracked-файлы убираем через `git rm`
+    (попадает в индекс), untracked — с диска напрямую. Никогда не падаем:
+    полусобранный релиз (CHANGELOG обновлён, фрагменты остались) хуже понятного
+    предупреждения. `--ignore-unmatch` не даёт git rm упасть на untracked/
+    отсутствующих путях (типичный случай: /release до коммита фрагмента)."""
     if not paths:
         return
-    subprocess.run(
-        ["git", "rm", "--quiet", *(str(p) for p in paths)],
-        check=True,
+    res = subprocess.run(
+        ["git", "rm", "--quiet", "--ignore-unmatch", *(str(p) for p in paths)],
+        capture_output=True,
+        text=True,
     )
+    # Подчистить то, что git не тронул (untracked-фрагменты остаются на диске).
+    for p in paths:
+        try:
+            p.unlink()
+        except FileNotFoundError:
+            pass
+    if res.returncode != 0:
+        print(
+            f"warning: git rm вернул код {res.returncode}: {res.stderr.strip()} "
+            "(фрагменты удалены с диска, но не из индекса — проверь git status).",
+            file=sys.stderr,
+        )
 
 
 def main() -> int:
@@ -139,6 +180,11 @@ def main() -> int:
         help="Print rendered block but do not modify CHANGELOG.md or remove fragments.",
     )
     args = parser.parse_args()
+
+    # Корень методологии — родитель scripts/. Скрипт оперирует относительными
+    # путями (CHANGELOG.md, changelogs/unreleased/) и вызывает git rm — фиксируем
+    # CWD независимо от места запуска, как у gen-*.
+    os.chdir(Path(__file__).resolve().parent.parent)
 
     if not CHANGELOG.is_file():
         print(f"error: {CHANGELOG} not found", file=sys.stderr)
@@ -168,8 +214,8 @@ def main() -> int:
     print(f"updated {CHANGELOG} (version {args.version}, {len(fragment_paths)} fragment(s))")
 
     if fragment_paths:
-        git_rm(fragment_paths)
-        print(f"git rm'd {len(fragment_paths)} fragment(s) from {UNRELEASED_DIR}")
+        remove_fragments(fragment_paths)
+        print(f"removed {len(fragment_paths)} fragment(s) from {UNRELEASED_DIR}")
 
     return 0
 

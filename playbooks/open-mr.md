@@ -1,12 +1,12 @@
-# Open MR Playbook
+# Open MR/PR Playbook
 
 > **Универсальная процедура.** Читается любым AI: Claude, Codex, DeepSeek, Minimax, Cursor, Gemini, Aider и т.п.
-> **Триггер:** `/open-mr` или фразы «открой MR», «давай PR», «open mr».
+> **Триггер:** `/open-mr`, `/open-pr` или фразы «открой MR», «давай PR», «open mr», «open pr».
 > **Тонкая обёртка для Claude Code:** [.claude/skills/open-mr/SKILL.md](../.claude/skills/open-mr/SKILL.md).
 
 ---
 
-Открывает Merge Request в `main` из текущей feature-ветки. Использует `glab` CLI, либо печатает URL для открытия в GitLab UI вручную.
+Открывает code review request в `main` из текущей feature-ветки — **Merge Request на GitLab** или **Pull Request на GitHub** (далее «MR/PR»). Платформа берётся из `AGENTS.md §0` поле `vcs_platform`. Использует `glab` (GitLab) / `gh` (GitHub) CLI, либо печатает URL для открытия в UI вручную.
 
 ## Когда использовать
 
@@ -44,8 +44,9 @@ task_id=$(echo "$current_branch" | grep -oE '<ID-PREFIX>-[0-9]+' || echo "")
 - Текущая ветка запушена в origin: `git rev-parse "@{u}" >/dev/null 2>&1` (если нет upstream — `git push -u origin "$current_branch"`).
 - `scripts/ci-push.sh` зелёный (build, types, SAST + gitleaks, SCA, tests). Минимум — `scripts/validate-links.sh` + Fast-уровень.
 - Нет несохранённых изменений: `git diff --quiet && git diff --cached --quiet`.
+- **Размер диффа**: `git diff --stat origin/main...HEAD` — больше ~500 изменённых строк (без генерируемых файлов) → предупреди: разбить задачу или приложить walkthrough по файлам в описание MR/PR (мягкий лимит, AGENTS.md §4.3).
 - Если в `changelogs/unreleased/` ещё нет файла-фрагмента под эту задачу — предложи создать (это требование для будущего `/release`, см. [release.md](release.md)).
-- **Если изменения затрагивают критичные модули или вызывают тревогу** (auth, payments, секреты, обработка пользовательского ввода) — рассмотри `scripts/local-ci.sh --deep` для локальной отладки до открытия MR. Иначе deep-проверки сами отработают в GitLab nightly (`security-deep:nightly`).
+- **Если изменения затрагивают критичные модули или вызывают тревогу** (auth, payments, секреты, обработка пользовательского ввода) — рассмотри `scripts/local-ci.sh --deep` для локальной отладки до открытия MR/PR. Иначе deep-проверки сами отработают в nightly CI (GitHub Actions `security-deep-nightly` / GitLab `security-deep:nightly` — по `vcs_platform`).
 
 ### Шаг 3. Подготовь title и описание
 
@@ -55,7 +56,7 @@ task_id=$(echo "$current_branch" | grep -oE '<ID-PREFIX>-[0-9]+' || echo "")
 title=$(git log -1 --pretty=%s)
 ```
 
-**Description** — берётся из шаблона `.gitlab/merge_request_templates/default.md` (он применяется автоматически в GitLab UI, если шаблон существует). В тело подставляются:
+**Description** — берётся из шаблона ревью по `vcs_platform`: `.gitlab/merge_request_templates/default.md` (GitLab) / `.github/pull_request_template.md` (GitHub). Он применяется в UI автоматически, если существует. В тело подставляются:
 - Прямая ссылка на задачу в трекере: `<tracker_url из AGENTS.md §0>/<task_id>`.
 - Раздел «Что сделано» — из тела коммита.
 - Раздел «Как проверить» — заполняется автором; если AI работал в autonomous mode и есть `## Критерий приёмки` в плане — скопируй пункты.
@@ -91,9 +92,11 @@ Self-review **дополняет** `merge-coordinator` (следующий ша�
 
 Если изменения нетривиальные — предложи пользователю запустить `/critic` (см. [critic.md](critic.md)) **до** открытия MR. Результаты — в Description или в `plans/<plan-file>.md` как дополнения.
 
-### Шаг 5. Открой MR
+### Шаг 5. Открой MR/PR
 
-#### Если установлен `glab`
+Выбери ветку по `AGENTS.md §0` поле `vcs_platform`.
+
+#### vcs_platform = gitlab — `glab`
 
 ```bash
 glab mr create \
@@ -106,24 +109,43 @@ glab mr create \
   --assignee="@me"
 ```
 
-Reviewers (`--reviewer @<handle>`) — спроси пользователя или возьми из `CLAUDE.local.md` (если там указаны preferred reviewers).
+Reviewers (`--reviewer @<handle>`) — спроси пользователя или возьми из `CLAUDE.local.md`.
 
-#### Если `glab` не установлен
-
-Распечатай URL для открытия в браузере:
+**Если `glab` не установлен** — распечатай URL:
 
 ```
 https://<gitlab-host>/<group>/<project>/-/merge_requests/new?merge_request[source_branch]=<branch>&merge_request[target_branch]=main
 ```
 
-И заготовку описания, которую пользователь скопирует в форму.
+#### vcs_platform = github — `gh`
 
-`<gitlab-host>`, `<group>/<project>` определи из `git config --get remote.origin.url` (нормализуй ssh `git@host:group/project.git` → https `https://host/group/project`).
+```bash
+gh pr create \
+  --base main \
+  --head "$current_branch" \
+  --title "$title" \
+  --body-file <(printf '%s' "$mr_description") \
+  --assignee "@me"
+```
+
+Reviewers (`--reviewer <handle>`) — спроси пользователя или возьми из `CLAUDE.local.md`.
+
+> **Важно (отличие от GitLab):** у `gh pr create` **нет** флагов `--squash-before-merge` / `--remove-source-branch`. На GitHub squash и удаление ветки — это **repo-настройки**, заданные один раз (Settings → General → Pull Requests: «Allow squash merging» + «Automatically delete head branches»), либо применяются при мерже: `gh pr merge --squash --delete-branch`. **Не** пытайся передать эти флаги в `gh pr create` — команда упадёт.
+
+**Если `gh` не установлен** — распечатай URL:
+
+```
+https://<github-host>/<owner>/<repo>/compare/main...<branch>?expand=1
+```
+
+#### Общее для обеих платформ
+
+И заготовку описания, которую пользователь скопирует в форму. Хост и `<owner>/<repo>` (или `<group>/<project>`) определи из `git config --get remote.origin.url` (нормализуй ssh `git@host:owner/repo.git` → https `https://host/owner/repo`).
 
 ### Шаг 6. Покажи результат
 
 ```
-✅ MR открыт: <URL>
+✅ MR/PR открыт: <URL>
 
 Title:        <title>
 Source:       <branch>
@@ -132,28 +154,28 @@ Task:         <task_id> → <tracker_url>/<task_id>
 Reviewers:    @<handle>, @<handle>
 
 Что дальше:
-  • Дождись зелёного pipeline.
+  • Дождись зелёного CI.
   • Получи 1+ approve от другого разработчика (не от автора).
-  • Все обязательные threads должны быть разрешены.
-  • Squash on merge + удаление ветки — автоматически.
+  • Все обязательные threads/conversations должны быть разрешены.
+  • Squash on merge + удаление ветки (gitlab: флаги MR; github: repo-настройка / `gh pr merge --squash --delete-branch`).
 
-Если pipeline упадёт — /save локально, /save-all, обновится тот же MR.
+Если CI упадёт — /save локально, /save-all, обновится тот же MR/PR.
 ```
 
 ## Правила
 
-- **Не открывай MR из main.** Защита в Шаге 1.
-- **Не пиши `Closes #N`** — у нас нет GitLab Issues, задача во внешнем трекере. Только `Refs: <task_id>`.
+- **Не открывай MR/PR из main.** Защита в Шаге 1.
+- **Не пиши `Closes #N` / автозакрытие issue** — задача во внешнем трекере, не в GitLab/GitHub Issues. Только `Refs: <task_id>`.
 - **Не назначай себя ревьюером.** Минимум 1 approve от другого разработчика (см. [AGENTS.md §4.3](../AGENTS.md#43-git)).
 - **Не отключай squash.** В team+ai squash on merge — обязателен (см. регламент).
-- **Не закрывай MR за пользователя** даже после approve. Merge button нажимает автор.
+- **Не закрывай MR/PR за пользователя** даже после approve. Merge button нажимает автор.
 
 ## Что НЕ делает
 
-- **Не мержит** — это решение автора после approve и зелёного pipeline.
+- **Не мержит** — это решение автора после approve и зелёного CI.
 - **Не делает push сам** — Шаг 2 ожидает, что коммит уже запушен (`/save-all` или `/full-ahead`).
-- **Не открывает Draft по умолчанию** — для Draft автор явно говорит «открой Draft MR».
-- **Не обновляет статус задачи в трекере** — это вручную или через интеграцию GitLab ↔ трекер.
+- **Не открывает Draft по умолчанию** — для Draft автор явно говорит «открой Draft MR/PR» (`glab mr create --draft` / `gh pr create --draft`).
+- **Не обновляет статус задачи в трекере** — это вручную или через интеграцию хостинга ↔ трекер.
 
 ## Связки
 
@@ -167,5 +189,5 @@ Reviewers:    @<handle>, @<handle>
 - [../scripts/ci-deep.sh](../scripts/ci-deep.sh) — opt-in локальная отладка перед MR
 - [AGENTS.md §4.3](../AGENTS.md#43-git) — git-модель
 - [AGENTS.md §5 п.10](../AGENTS.md#5-правила-работы-ai-ассистента) — правило «перед /open-mr — прочитан self-review»
-- [.gitlab/merge_request_templates/default.md](../.gitlab/merge_request_templates/default.md) — шаблон описания
+- шаблон описания (по `vcs_platform`): `.gitlab/merge_request_templates/default.md` (GitLab) / `.github/pull_request_template.md` (GitHub). В seed оба лежат в `ci-templates/`, материализуются на `/init-project`.
 - [https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260522-1400-team-ai-ci-tiers-with-gitlab-nightly-deep.md](https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260522-1400-team-ai-ci-tiers-with-gitlab-nightly-deep.md) — ADR, вводящий self-review как pre-MR gate

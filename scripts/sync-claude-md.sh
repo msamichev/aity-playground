@@ -26,6 +26,14 @@
 
 set -euo pipefail
 
+# Корень методологии — родитель scripts/. cd сюда: ниже используются
+# относительные пути AGENTS.md / CLAUDE.md, поэтому скрипт не должен зависеть
+# от CWD (как и gen-*). В pre-commit CWD уже корень — здесь страховка для
+# ручного запуска из подкаталога.
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$REPO_ROOT"
+
 MODE="${1:-sync}"
 
 if [[ ! -f AGENTS.md ]]; then

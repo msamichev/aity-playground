@@ -24,15 +24,16 @@
    - `scripts/validate-links.sh` — должен быть зелёным.
    - `scripts/ci-push.sh` — должен быть зелёным (это новый дефолт `scripts/local-ci.sh` после v0.3.0). Эквивалент `pre-commit run --all-files` (Fast-уровень) — установлен как git hook и срабатывает на самом commit. Если pre-commit hook ещё не настроен — сначала `scripts/local-ci.sh --fast`.
    - **Self-review checklist** ([`playbooks/self-review.md`](self-review.md)) **не обязателен** на этом этапе: push в feature-ветку — это checkpoint, фича может быть не готова. Self-review читается **перед `/open-mr`** (см. [open-mr.md](open-mr.md)).
-   - Глубокие проверки (`scripts/ci-deep.sh`: mutation, SBOM, container scan) — opt-in локально перед `/open-mr` для отладки. Основное место запуска — GitLab CI nightly (`security-deep:nightly`).
+   - Глубокие проверки (`scripts/ci-deep.sh`: mutation, SBOM, container scan) — opt-in локально перед `/open-mr` для отладки. Основное место запуска — nightly CI (`security-deep:nightly`): GitHub — `on: schedule` в `.github/workflows/ci.yml`; GitLab — schedule в `.gitlab-ci.yml`.
 4. `git push -u origin "$current_branch"` (либо `git push --force-with-lease`, если ветка уже существует на origin и нужно перепушить после rebase).
-5. Если в `origin` ещё нет открытого MR из этой ветки в `main` — предложи запустить `/open-mr`.
-6. Покажи URL pipeline-а для текущей ветки:
-   - GitLab CI: `https://gitlab.com/<owner>/<repo>/-/pipelines?ref=<branch>`
+5. Если в `origin` ещё нет открытого MR/PR из этой ветки в `main` — предложи запустить `/open-mr`.
+6. Покажи URL CI/пайплайна для текущей ветки (по `AGENTS.md §0` поле `vcs_platform`). **Хост и `<owner>/<repo>` бери из `git config --get remote.origin.url`** (не хардкодь github.com/gitlab.com — remote может быть self-hosted):
+   - GitLab: `https://<host>/<owner>/<repo>/-/pipelines?ref=<branch>`
+   - GitHub: `https://<host>/<owner>/<repo>/actions?query=branch:<branch>`
 
 ## Правила
 
-- **Push в `main` запрещён.** Локально его блокирует `scripts/pre-push-guard.sh`, на сервере — branch protection. Любые изменения в `main` идут только через MR (см. [`/open-mr`](open-mr.md)).
+- **Push в `main` запрещён.** Локально его блокирует `scripts/pre-push-guard.sh`, на сервере — защита ветки (GitHub branch protection/ruleset; GitLab protected branch). Любые изменения в `main` идут только через MR/PR (см. [`/open-mr`](open-mr.md)).
 - `--force-with-lease` — допустим только в **свою** feature-ветку (например, после rebase на свежий `main`). `--force` запрещён всюду. Force-push в защищённые ветки — запрещён.
 - Если CI на стороне сервера упадёт — **не делай повторный push с фиксом сразу**. Сначала разберись, что именно упало.
 

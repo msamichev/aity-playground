@@ -5,7 +5,8 @@
 
 ## Status
 
-<!-- Один из: Proposed | Accepted | Superseded by <other-adr> | Deprecated -->
+<!-- Один из: Proposed | Accepted | Accepted (retrospective) | Superseded by <other-adr> | Deprecated.
+     "(retrospective)" — решение принято ДО внедрения методологии, зафиксировано задним числом (типично при /adopt-project). -->
 
 Proposed
 

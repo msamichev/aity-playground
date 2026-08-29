@@ -36,9 +36,11 @@ scripts/ci-push.sh
 
 Это **дефолтный гейт перед push в feature-ветку**: build/types → SAST + secrets → SCA + license → tests + coverage. Минуты, не десятки минут.
 
-Подразумевается, что pre-commit hook уже установлен (`pre-commit install --hook-type pre-commit --hook-type commit-msg`) и стадия `ci-fast.sh` отработала на самом коммите. Если не установлен — сначала прогнать `scripts/local-ci.sh --fast` (или `scripts/ci-fast.sh`).
+> **Autonomous mode:** запускай `CI_STRICT=1 scripts/ci-push.sh`. Тогда отсутствие любого security-инструмента (gitleaks/semgrep/trivy) — **ошибка**, а не молчаливый пропуск: иначе AI видит `exit 0` и считает контур пройденным. В CI strict включается автоматически (env `CI`).
 
-**Deep-проверки** (mutation, SBOM, container/IaC scan) в команде живут как **GitLab CI nightly job** `security-deep:nightly` (см. `.gitlab-ci.yml`). Локальный `scripts/ci-deep.sh` — opt-in для отладки конкретной регрессии перед `/open-mr`. По умолчанию `/full-ahead` его не запускает.
+Подразумевается, что pre-commit hooks уже установлены — все три типа: `pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push` — и стадия `ci-fast.sh` отработала на самом коммите. Если не установлен — сначала прогнать `scripts/local-ci.sh --fast` (или `scripts/ci-fast.sh`).
+
+**Deep-проверки** (mutation, SBOM, container/IaC scan) в команде живут как **nightly CI job** `security-deep:nightly` — GitHub `.github/workflows/ci.yml` (`on: schedule`) или GitLab `.gitlab-ci.yml` (schedule), по `AGENTS.md §0` поле `vcs_platform`. Локальный `scripts/ci-deep.sh` — opt-in для отладки конкретной регрессии перед `/open-mr`. По умолчанию `/full-ahead` его не запускает.
 
 Эквиваленты:
 
@@ -119,11 +121,11 @@ scripts/ci-push.sh
 
 ### Шаг 5. Stop hook чеклист
 
-В autonomous mode на событие `Stop` срабатывает `scripts/stop-checklist.sh` ([`stop-checklist.sh`](../scripts/stop-checklist.sh)). Он проверяет:
+В autonomous mode на событие `Stop` срабатывает `scripts/stop-checklist.sh` ([`stop-checklist.sh`](../scripts/stop-checklist.sh)). Это **быстрые инварианты за секунды** — полный `ci-push.sh` он сознательно НЕ запускает (тот уже отработал на Шаге 2). Проверяет:
 
-- `scripts/ci-push.sh` зелёный.
+- Текущая ветка — не `main`/защищённая.
 - `scripts/validate-links.sh` зелёный.
-- `gitleaks detect --staged` чисто.
+- gitleaks по staged-файлам чисто.
 - Все пункты `## Критерий приёмки` в активном плане отмечены `[x]`.
 
 Если чеклист красный — autonomous mode помечает фичу **как не выполненную**, цикл не закрывает, и докладывает пользователю.
@@ -138,7 +140,7 @@ scripts/ci-push.sh
    - conventional commit message с trailer `Refs: <ID-задачи>` (покажи пользователю перед коммитом)
    - `git push -u origin <current-branch>` (в свою feature-ветку, **не в main**)
 2. **Если за этим push следует `/open-mr`** — сейчас самое время прочитать [`playbooks/self-review.md`](self-review.md) (7-пунктный смысловой чек-лист). Это правило AGENTS.md §5 п.10. Если хоть один пункт красный — фикс и повторный прогон `scripts/ci-push.sh`; не открывай MR с красным чек-листом.
-3. Если в `origin` ещё нет открытого MR из этой ветки — предложи запустить `/open-mr` для открытия Merge Request в `main`.
+3. Если в `origin` ещё нет открытого MR/PR из этой ветки — предложи запустить `/open-mr` для открытия Merge Request (GitLab) / Pull Request (GitHub) в `main`.
 4. Если это промежуточный feature-checkpoint push (фича ещё не готова к ревью) — self-review **не нужен**, просто доложи о push.
 5. Доложи о результате.
 
@@ -154,6 +156,7 @@ scripts/ci-push.sh
 - Не отключай гейты (`--no-verify`, `--skip-tests`) — лучше зафиксировать что упало и разбираться.
 - **Writes — только основная сессия.** Subagents в Шаге 4 — read-only по контракту. Не пытайся попросить их что-то поправить.
 - **maxTurns цикла Subagent↔Coder = 2.** Третий раз тот же класс проблем = эскалация, не продолжаем цикл.
+- **Лестница эскалации: reflect → replan → тир выше → человек.** `maxTurns: 2` — это её первые две ступени, а не «два раза и сразу к человеку»: **(1) reflect** — правка по конкретному выводу гейта на том же тире; **(2) replan** — смена подхода на том же тире; **(3)** третий круг того же класса проблем — **тир выше** (если `model_tiers` в `AGENTS.md §1` заполнено; иначе сразу шаг 4); **(4)** не сошлось и там — **человек**. Смысл ступени 3: большая часть провалов чинится дёшево, поэтому «всегда эскалировать» переплачивает, а «никогда» — упирается в потолок модели. Подробнее — [lifecycle](lifecycle.md), раздел «Тиры моделей по ролям».
 
 ## Три уровня локального CI
 
@@ -163,7 +166,7 @@ scripts/ci-push.sh
 |---|---|---|---|
 | **Fast** | `scripts/ci-fast.sh` | локально, каждый commit | Pre-commit: формат, линт, секреты, conventional commits |
 | **Push** | `scripts/ci-push.sh` | локально, перед push в feature-ветку | Build & types; SAST + gitleaks **+ semgrep** (`p/security-audit` + `p/insecure-deserialization`); SCA + license (trivy fs); tests + coverage; **code-clone (jscpd `--threshold 5`)** |
-| **Deep** | `scripts/ci-deep.sh` | **GitLab CI nightly** (`security-deep:nightly`); локально — opt-in для отладки | **Mutation testing** (75% / 85% критичные), SBOM, container/IaC scan |
+| **Deep** | `scripts/ci-deep.sh` | **nightly CI** (`security-deep:nightly`; GitHub `on: schedule` / GitLab schedule); локально — opt-in для отладки | **Mutation testing** (75% / 85% критичные), SBOM, container/IaC scan |
 
 Раньше всё это было одним `scripts/local-ci.sh` из 9 шагов — но прогон mutation/SBOM/container в pre-push гейте умножает время команды на N разработчиков × M итераций.
 
@@ -175,7 +178,7 @@ Self-review checklist выделен в отдельный [`playbooks/self-revi
 
 - [scripts/ci-fast.sh](../scripts/ci-fast.sh) — pre-commit уровень
 - [scripts/ci-push.sh](../scripts/ci-push.sh) — pre-push уровень (дефолт в Шаге 2)
-- [scripts/ci-deep.sh](../scripts/ci-deep.sh) — opt-in локально; основное место — GitLab CI nightly
+- [scripts/ci-deep.sh](../scripts/ci-deep.sh) — opt-in локально; основное место — nightly CI (GitHub `on: schedule` / GitLab schedule)
 - [scripts/local-ci.sh](../scripts/local-ci.sh) — фасад трёх уровней
 - [scripts/stop-checklist.sh](../scripts/stop-checklist.sh) — Stop hook чеклист (Шаг 5)
 - [self-review playbook](self-review.md) — 7-пунктный смысловой чек-лист перед `/open-mr` (Шаг 6.2)
@@ -188,7 +191,7 @@ Self-review checklist выделен в отдельный [`playbooks/self-revi
 - [.claude/agents/security-auditor.md](../.claude/agents/security-auditor.md) — Шаг 4.3
 - [.claude/agents/merge-coordinator.md](../.claude/agents/merge-coordinator.md) — Шаг 4.4
 - [METHODOLOGY.md «Качество кода»](../METHODOLOGY.md#9-качество-кода) — три уровня гейта
-- [.gitlab-ci.yml](../.gitlab-ci.yml) — `security-deep:nightly` job
+- CI-конфиг с `security-deep:nightly` job (по `vcs_platform`): `.github/workflows/ci.yml` (GitHub) / `.gitlab-ci.yml` (GitLab)
 - [https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260522-1400-team-ai-ci-tiers-with-gitlab-nightly-deep.md](https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260522-1400-team-ai-ci-tiers-with-gitlab-nightly-deep.md) — ADR с поправками под MR-флоу
 - [https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260518-1432-split-local-ci-into-tiers.md](https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260518-1432-split-local-ci-into-tiers.md) — базовый ADR про разнесение
 - [https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260520-1700-autonomous-mode-with-readonly-subagents.md](https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260520-1700-autonomous-mode-with-readonly-subagents.md) — ADR, вводящий Шаг 4 и Шаг 5

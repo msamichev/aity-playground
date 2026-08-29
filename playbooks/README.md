@@ -30,24 +30,27 @@
 
 | Имя | Что делает |
 |---|---|
-| [init-project.md](init-project.md) | Phase 0: однократная инициализация при старте проекта. В конце запускает `/doctor`. |
-| [adopt-architecture.md](adopt-architecture.md) | Phase 0.5: архитектурные развилки → ADR. В конце запускает `/skills-suggest`. |
+| [init-project.md](init-project.md) | Phase 0 (**greenfield**): однократная инициализация первым разработчиком при старте нового проекта. В конце запускает `/doctor`. |
+| [adopt-project.md](adopt-project.md) | **Brownfield**-близнец init-project: подключение методологии к **уже существующему** проекту первым разработчиком (feature-ветка → MR). Читает код на месте → реконструирует `docs/` + ретро-ADR черновиком, неразрушающе. Входит сразу в Phase 2. |
+| [adopt-architecture.md](adopt-architecture.md) | Phase 0.5: архитектурные развилки → ADR. В brownfield — reverse-режим (документирует, не выбирает). В конце запускает `/skills-suggest`. |
 | [adopt-stack.md](adopt-stack.md) | Phase 0 → Phase 1: материализация структуры кода под выбранный стек. В конце запускает `/doctor` и `/skills-suggest`. |
 | [doctor.md](doctor.md) | **Фазно-осознанная** пред-фазная проверка окружения: CLI / MCP / runtimes / skills под текущую фазу + конфликты + команды установки. Главная команда серии. |
 | [skills-suggest.md](skills-suggest.md) | Фокусированный разбор **только по skills** (детально под фазу + стек, с конфликтами и альтернативами). |
 | [skills-audit.md](skills-audit.md) | Раз в месяц: какие установленные skills реально использовались, что удалить. |
-| [plan.md](plan.md) | Создать план фичи. **Шаг 0** запускает `/doctor` под `phase-2-feature` как pre-feature чек. |
-| [full-ahead.md](full-ahead.md) | «Полный вперёд» — autonomous progression: `ci-push.sh` (Push-уровень) → fix loop → commit → push в feature-ветку. Self-review читается только перед `/open-mr`, не на каждом checkpoint push. В autonomous mode добавляется four-gate review через subagents (code-reviewer, test-runner, security-auditor, merge-coordinator). Deep-проверки — в GitLab CI nightly. |
+| [lifecycle.md](lifecycle.md) | **Справочник, не команда** (триггера и skill-обёртки нет). Карта конвейера «идея → прод»: класс задачи XS/S/M/L и гейты G0–G6 — вход · выход · критерий прохода · кто проверяет (G5 = MR + approve). Сюда ссылаются остальные playbooks. |
+| [plan.md](plan.md) | Создать план фичи. **Шаг 0** запускает `/doctor` под `phase-2-feature` как pre-feature чек, **Шаг 0.5** определяет класс задачи (XS/S/M/L), **Шаг 2.5** закрывает каждую развилку ADR или обоснованным отказом. |
+| [full-ahead.md](full-ahead.md) | «Полный вперёд» — autonomous progression: `ci-push.sh` (Push-уровень) → fix loop → commit → push в feature-ветку. Self-review читается только перед `/open-mr`, не на каждом checkpoint push. В autonomous mode добавляется four-gate review через subagents (code-reviewer, test-runner, security-auditor, merge-coordinator). Deep-проверки — в nightly CI (GitHub/GitLab по `vcs_platform`). |
 | [autonomous-mode.md](autonomous-mode.md) | Включает/настраивает autonomous mode: front-loaded clarification в `/plan`, four-gate review в `/full-ahead`, Stop hook чеклист. Опционально, opt-in через флаг в AGENTS.md §0. |
 | [autopilot.md](autopilot.md) | Автономное выполнение многофазного плана **в своей feature-ветке**: код → four-gate + `/critic` → при предметном опасении сверка с интернетом → **коммит фазы с `Refs:`, без push** → журнал прогона. Вопросы только на старте, на тупике — стоп с отчётом. Push/MR — ручной шаг (`/open-mr`). Полный набор предохранителей (`autopilot-preflight.sh` + проверка ветки). |
 | [save.md](save.md) | Локальный коммит без push. |
 | [save-all.md](save-all.md) | Коммит + push в текущую feature-ветку (push в `main` запрещён); требует зелёного `scripts/ci-push.sh`. |
 | [self-review.md](self-review.md) | 7-пунктный смысловой чек-лист перед `/open-mr` (без триггера; обязательное pre-MR правило AGENTS.md §5 п.10; дополняет `merge-coordinator` subagent). |
-| [release.md](release.md) | Финализация версии методологии: bump `VERSION`, `[Unreleased]` → `[X.Y.Z]` в `CHANGELOG.md`, при MINOR/MAJOR — черновик migration guide. Уровень подтверждается пользователем. Не пушит. |
+| [release.md](release.md) | Финализация версии методологии: bump `METHODOLOGY_VERSION`, сборка `changelogs/unreleased/*.md` в блок `[X.Y.Z]` в `CHANGELOG.md`, security-аудит, при MINOR/MAJOR — черновик migration guide. Уровень подтверждается пользователем. Не пушит. |
 | [adr.md](adr.md) | Записать архитектурное решение. |
-| [retro.md](retro.md) | Ретроспектива сессии. |
+| [retro.md](retro.md) | Общекомандная ретроспектива после релиза (+ DORA Four Keys). Посессионные ретро не коммитятся. |
 | [sync-idea.md](sync-idea.md) | Подтянуть новые материалы из `inbox/` в `docs/idea/` и `docs/architecture/`. |
-| [critic.md](critic.md) | Раскритиковать план с 4 ролей (skeptic, security, devil's advocate, simplifier). |
+| [critic.md](critic.md) | Раскритиковать план с 4 ролей (skeptic, security, devil's advocate, simplifier) и записать итог в `## Критика` плана. Гейт G3 — обязателен для класса M и выше. |
+| [dogfood.md](dogfood.md) | Генерит **подход** к проходу по продукту (usability walkthrough / скрипт демо), а не тестирует за пользователя. Режим A (RITE + task-based usability): персонаж → цели-задачи → критерии успеха, находки severity 0–4 в `walkthroughs/`. Режим B — показ. Правило «ты — не пользователь»: цель, не шаги. Крупные находки → задача в трекере → `plans/` → MR. |
 | [week-plan.md](week-plan.md) | План на ISO-неделю, ≤5 ключевых результатов. |
 | [check-links.md](check-links.md) | Отчёт по графу связей. |
 
@@ -77,7 +80,7 @@ alwaysApply: false
 EOF
 ```
 
-Повтори для остальных 11 команд — description бери из соответствующего `.claude/skills/<name>/SKILL.md`.
+Повтори для остальных команд из таблицы `AGENTS.md §6` — description бери из соответствующего `.claude/skills/<name>/SKILL.md`.
 
 **Скрипт-автоматизация:**
 
@@ -117,7 +120,7 @@ scripts/gen-copilot-instructions.sh --check
 
 Claude Code поддерживает синтаксис `@path/to/file.md` внутри `CLAUDE.md`. При чтении Claude автоматически инлайнит содержимое указанного файла. Это позволяет держать `CLAUDE.md` компактным (Anthropic best practices: «bloated CLAUDE.md → Claude ignores half of it»), а тяжёлые секции выносить в отдельные `docs/`-файлы.
 
-**Когда использовать.** Если `AGENTS.md` (и его симлинк `CLAUDE.md`) приближается к 300 строкам — пора выносить. **Сейчас в seed `AGENTS.md` 256 строк (≤300 — в рамках)**, поэтому методология не вкладывает @-imports по умолчанию. Триггер для применения у себя: 280+ строк. В команде это вероятнее произойдёт раньше, чем у соло (больше правил, больше команд).
+**Когда использовать.** Если `AGENTS.md` (и его симлинк `CLAUDE.md`) приближается к 300 строкам — пора выносить. Seed-версия в рамках лимита (актуальное число не дублируем — проверь `wc -l AGENTS.md`), поэтому методология не вкладывает @-imports по умолчанию. Триггер для применения у себя: 280+ строк. В команде это вероятнее произойдёт раньше, чем у соло (больше правил, больше команд).
 
 **Что выносить (приоритет по «отсечь сразу видимый рост»):**
 

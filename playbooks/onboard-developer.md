@@ -63,9 +63,9 @@ test -f CODEOWNERS || {
 
 <!-- Например: «У меня nvm, node 22 — используй именно его» -->
 
-## Личный handle в трекере / GitLab
+## Личный handle в трекере / хостинге
 
-<!-- Если используешь /open-mr — упомяни здесь свой GitLab username для подстановки в reviewers -->
+<!-- Если используешь /open-mr — упомяни здесь свой GitHub/GitLab username для подстановки в reviewers -->
 
 ## Связки
 
@@ -117,7 +117,7 @@ grep -qE '^\.claude/settings\.local\.json$' .gitignore || {
   /save               — git commit без push
   /save-all           — git commit + push в текущую feature-ветку
   /full-ahead         — полный CI-цикл + push в feature + подсказка /open-mr
-  /open-mr            — открыть Merge Request в main
+  /open-mr (/open-pr) — открыть MR/PR в main (GitLab MR / GitHub PR по vcs_platform)
   /adr <title>        — записать архитектурное решение
   /critic             — стресс-тест плана/решения 4 ролями
   /doctor             — проверка окружения
@@ -129,7 +129,8 @@ grep -qE '^\.claude/settings\.local\.json$' .gitignore || {
   • Conventional Commits + trailer "Refs: <ID-задачи>"
   • Squash on merge, удаление feature-ветки после
 
-Полный регламент: AGENTS.md §4.3 + METHODOLOGY.md §12 + (если в репо есть) docs/gitlab-workflow.md.
+Платформа хостинга — AGENTS.md §0 vcs_platform (GitHub или GitLab).
+Полный регламент: AGENTS.md §4.3 + METHODOLOGY.md §12 + (если в репо есть) docs/git-workflow.md.
 Личные оверрайды: CLAUDE.local.md (только что создан).
 
 Удачи!
@@ -149,7 +150,7 @@ grep -qE '^\.claude/settings\.local\.json$' .gitignore || {
 - [ ] Оба файла **в `.gitignore`** (если не было — открыт MR на их добавление).
 - [ ] `/doctor` показал отчёт окружения.
 - [ ] Прочитан как минимум AGENTS.md и METHODOLOGY.md §12 «Командная специфика».
-- [ ] Понятно как создать feature-ветку и открыть MR.
+- [ ] Понятно как создать feature-ветку и открыть MR/PR.
 
 ## Связки
 

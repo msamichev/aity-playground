@@ -1,6 +1,6 @@
 ---
 name: retro
-description: Create a TEAM-WIDE retrospective AFTER A RELEASE (not after each session — that's a solo+ai pattern, doesn't fit a team). Use when the user says "/retro", "давай ретроспективу", "итоги релиза", or after a `vX.Y.Z` tag has been pushed. Copies retrospectives/TEMPLATE.md to retrospectives/YYYY-MM-DD-release-v<VERSION>.md (one file per release, not one per session). Prompts the team to fill sections: what shipped (with `Refs:` to tracker tasks), what went well, what could be better, process changes (with owners and deadlines), optional release metrics. Personal session retrospectives are NOT committed in team+ai — they live in local scratch outside the repo.
+description: Create a TEAM-WIDE retrospective AFTER A RELEASE (not after each session — that's a solo+ai pattern, doesn't fit a team). Use when the user says "/retro", "давай ретроспективу", "итоги релиза", or after a `vX.Y.Z` tag has been pushed. Copies retrospectives/TEMPLATE.md to retrospectives/YYYY-MM-DD-release-v<X.Y.Z>.md (one file per release, not one per session). Prompts the team to fill sections: what shipped (with `Refs:` to tracker tasks), what went well, what could be better, process changes (with owners and deadlines), and mandatory DORA Four Keys release metrics (record even if approximate — playbook requires them). Personal session retrospectives are NOT committed in team+ai — they live in local scratch outside the repo.
 ---
 
 # Retro (Claude Code skill wrapper)

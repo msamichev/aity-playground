@@ -14,10 +14,10 @@ Autonomous mode — опциональный режим работы метод�
 
 1. **Front-loaded clarification в `/plan`.** Все уточняющие вопросы — одним блоком до начала реализации. См. [plan playbook](plan.md), Шаг 2.
 2. **Машиночитаемый критерий приёмки** в каждом плане (`## Критерий приёмки` как markdown checklist).
-3. **Three-gate review в `/full-ahead`.** После `local-ci.sh` зелёного — три read-only subagent-а: `code-reviewer`, `test-runner`, `security-auditor` (условно). См. [full-ahead playbook](full-ahead.md), Шаг 4.
+3. **Four-gate review в `/full-ahead`.** После зелёного `ci-push.sh` — четыре read-only subagent-а: `code-reviewer`, `test-runner`, `security-auditor` (условно), `merge-coordinator` (структурные проверки ветки перед push). См. [full-ahead playbook](full-ahead.md), Шаг 4.
 4. **Stop hook чеклист.** Финальная страховка перед коммитом ([`scripts/stop-checklist.sh`](../scripts/stop-checklist.sh)).
 5. **`permissionMode: acceptEdits`** для основной сессии на время цикла — без подтверждения каждого edit.
-6. **Writes — только основная сессия.** Все три subagent-а read-only по контракту.
+6. **Writes — только основная сессия.** Все четыре subagent-а read-only по контракту.
 
 ## Когда использовать
 
@@ -41,7 +41,7 @@ Autonomous mode — опциональный режим работы метод�
 
 1. Собрать все вопросы одним блоком в `/plan` Шаг 2.
 2. Формализовать критерий приёмки до начала кода.
-3. Использовать three-gate review в `/full-ahead`.
+3. Использовать four-gate review в `/full-ahead`.
 4. Эскалировать пользователю, если цикл Subagent↔Coder не сходится за 2 раунда того же класса проблем.
 5. Не помечать фичу как выполненную, пока Stop hook чеклист красный.
 
@@ -49,7 +49,7 @@ Autonomous mode — опциональный режим работы метод�
 
 - Возвращаться за уточнениями по ходу реализации (исключения — в [plan playbook](plan.md), Шаг 2).
 - Делегировать запись в файлы subagent-у (writes остаются за основной сессией).
-- Запускать цикл review-loop больше 2 раундов — на 3-м обязательная эскалация.
+- Запускать цикл review-loop больше 2 раундов — на 3-м обязательная эскалация по лестнице reflect → replan → тир выше → человек (см. [lifecycle](lifecycle.md), раздел «Тиры моделей по ролям»).
 - Использовать `--no-verify` или иначе обходить гейты.
 - **Пушить в `main`** или любую защищённую ветку — только в собственную feature-ветку через `/save-all` или `/full-ahead`.
 - **Менять чужие feature-ветки** или мерзить их без явного запроса пользователя.
@@ -79,7 +79,7 @@ Autonomous mode — опциональный режим работы метод�
 **Фаза:** ✅ `stack: <type>` · 🤖 `autonomous_mode: enabled`
 ```
 
-Без строки `autonomous_mode: enabled` методология работает как раньше (single-agent, без three-gate review, без front-loaded clarification — обычный диалог).
+Без строки `autonomous_mode: enabled` методология работает как раньше (single-agent, без four-gate review, без front-loaded clarification — обычный диалог).
 
 ### Разовый прогон без флага
 
@@ -89,10 +89,20 @@ Autonomous mode — опциональный режим работы метод�
 
 Перед включением проверь:
 
-- Phase 1+ (есть код, есть `local-ci.sh`).
-- `code-reviewer`, `test-runner`, `security-auditor` лежат в `.claude/agents/` (для Claude Code).
+- Phase 1+ (есть код, заполнен `scripts/ci-push.sh`).
+- `code-reviewer`, `test-runner`, `security-auditor`, `merge-coordinator` лежат в `.claude/agents/` (для Claude Code).
 - `scripts/stop-checklist.sh` существует и исполняемый.
-- В `.claude/settings.json` зарегистрирован Stop hook.
+- В `.claude/settings.local.json` зарегистрирован Stop hook. **Не в `settings.json`** — тот автогенерируется `scripts/gen-claude-deny.sh` и перезаписывается на каждом pre-commit, регистрация там будет затёрта. Сниппет:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      { "matcher": "", "hooks": [ { "type": "command", "command": "scripts/stop-checklist.sh" } ] }
+    ]
+  }
+}
+```
 
 `/doctor` под `phase-2-feature` это всё проверит.
 
@@ -101,7 +111,7 @@ Autonomous mode — опциональный режим работы метод�
 По данным индустрии (Anthropic 2026 Trends Report, ksred, CloudZero):
 
 - **Базовый режим:** 1× токенов.
-- **Autonomous mode на средней фиче:** 1.5–3× (три subagent-а проходят по diff, не по всему коду; модель `inherit` сохраняет prompt cache).
+- **Autonomous mode на средней фиче:** 1.5–3× (subagent-ы проходят по diff, не по всему коду; модель `inherit` сохраняет prompt cache).
 - **Worst case** (длинный цикл с эскалациями): до 5× — но эскалация остановит раньше.
 
 На Claude Max 5× ($100/мес) — комфортно для ежедневного использования. На Claude Pro ($20/мес) — выжрет лимит за 2-3 фичи в день; не рекомендуется как режим по умолчанию.
@@ -123,12 +133,12 @@ Autonomous mode полноценно работает **только в Claude C
 3. Если каких-то компонентов нет — сообщи, что именно (например, «отсутствует `scripts/stop-checklist.sh`», «не зарегистрирован Stop hook», «`.claude/agents/` пуст»).
 4. Спроси: «включаем постоянно (правим AGENTS.md §0) или используем разово?»
 5. Если постоянно — впиши `autonomous_mode: enabled` в `AGENTS.md` §0 (после `stack: <type>`).
-6. Доложи: «autonomous mode включён. Следующий `/plan` будет с front-loaded clarification, следующий `/full-ahead` запустит three-gate review».
+6. Доложи: «autonomous mode включён. Следующий `/plan` будет с front-loaded clarification, следующий `/full-ahead` запустит four-gate review».
 
 ## Связки
 
 - [plan playbook](plan.md) — Шаг 2 (front-loaded clarification), Шаг 3 (критерий приёмки)
-- [full-ahead playbook](full-ahead.md) — Шаг 4 (three-gate review), Шаг 5 (Stop hook)
+- [full-ahead playbook](full-ahead.md) — Шаг 4 (four-gate review), Шаг 5 (Stop hook)
 - [save-all playbook](save-all.md) — финальный коммит в autonomous loop
 - [release playbook](release.md) — `security-auditor` всегда запускается перед `/release`
 - [.claude/agents/code-reviewer.md](../.claude/agents/code-reviewer.md)

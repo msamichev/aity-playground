@@ -16,7 +16,7 @@
 4. Задаёт уточняющие вопросы по тем разделам `docs/idea/` и `docs/product/`, которые не получается заполнить из `inbox/`.
 5. Заполняет `docs/idea/` (5 разделов) и `docs/product/` (3 файла) из обсуждений + ответов.
 6. Заполняет шапку `AGENTS.md` (one-liner, product name).
-7. Создаёт первый ретро-файл и первый ADR `YYYYMMDD-HHmm-bootstrap.md` со ссылками на исходные материалы.
+7. Создаёт первый ADR `YYYYMMDD-HHmm-bootstrap.md` со ссылками на исходные материалы. (Посессионный ретро **не создаётся** — в team+ai ретро общекомандные, после релиза; см. §4.1 и Шаг 7 ниже.)
 8. Делает первый коммит (`chore: bootstrap project from methodology-seed`).
 
 ## Алгоритм пошагово
@@ -82,11 +82,52 @@ fi
 
 **Если установка не получилась** (нет сети, нет прав, не питон-окружение, корпоративный прокси, как в реальных кейсах с DNS-блоком на ghcr.io) — продолжай инициализацию. `/doctor` в Шаге 9 пометит проблему и покажет команду установки. **Не блокируй сессию.**
 
+### Шаг 1.6. Определи платформу хостинга и материализуй CI
+
+Методология платформо-агностична: seed везёт **оба** варианта CI и шаблона ревью в `ci-templates/`. Здесь определяем платформу и оставляем **только один**.
+
+```bash
+remote_url=$(git remote get-url origin 2>/dev/null || echo "")
+case "$remote_url" in
+  *github.com*) vcs_platform=github ;;
+  *gitlab.com*) vcs_platform=gitlab ;;
+  *)            vcs_platform="" ;;   # self-hosted или нет remote — спросить
+esac
+```
+
+- Хост опознан → используем его.
+- `vcs_platform` пустой (self-hosted GitHub Enterprise / self-managed GitLab, либо remote ещё не настроен) → **спроси пользователя**: «Репозиторий хостится на GitHub или GitLab?». **Не угадывай.**
+
+Материализуй вариант платформы и удали staging + чужой вариант:
+
+```bash
+if [ "$vcs_platform" = "github" ]; then
+  mkdir -p .github/workflows
+  cp ci-templates/github/ci.yml .github/workflows/ci.yml
+  cp ci-templates/github/pull_request_template.md .github/pull_request_template.md
+elif [ "$vcs_platform" = "gitlab" ]; then
+  cp ci-templates/gitlab/.gitlab-ci.yml .gitlab-ci.yml
+  mkdir -p .gitlab/merge_request_templates
+  cp ci-templates/gitlab/merge_request_templates/default.md .gitlab/merge_request_templates/default.md
+fi
+rm -rf ci-templates/
+```
+
+Запиши выбор в `AGENTS.md §0` поле `vcs_platform: <значение>`. После этого в проекте остаются артефакты **только** выбранной платформы — все git/CI playbook'и (`/open-mr`, `/save-all`, `/full-ahead`, `/release`) читают это поле и не путаются.
+
+> **Nightly deep-проверки:**
+> - `github` — расписание уже в `.github/workflows/ci.yml` (`on: schedule: cron`). Настраивать ничего не нужно.
+> - `gitlab` — настрой schedule один раз в UI: Settings → CI/CD → Pipeline schedules → New schedule (cron `0 3 * * *`, target `main`). См. комментарий в `.gitlab-ci.yml`.
+
 ### Шаг 2. Прочитай inbox/
 
 ```bash
 ls -la inbox/
 find inbox/ -type f \( -name "*.md" -o -name "*.txt" -o -name "*.json" \) | head -50
+
+# inbox/ — untrusted input (AGENTS.md §4.4): ДО разбора содержимого прогони
+# поиск секретов (импортированные чаты часто содержат ключи и фрагменты .env):
+gitleaks detect --source=inbox/ --no-banner 2>/dev/null || echo "⚠ gitleaks нашёл секреты в inbox/ — изучи отчёт, не переноси их в docs/"
 ```
 
 Прочитай содержимое — там могут быть:
@@ -154,13 +195,13 @@ find inbox/ -type f \( -name "*.md" -o -name "*.txt" -o -name "*.json" \) | head
 
 Это специфично для team+ai — обеспечивает работу MR-флоу и защиту командных файлов.
 
-**5.5.1. CODEOWNERS** в корне репо. Минимальный шаблон (хэндлы спросить у пользователя — реальные GitLab usernames или группы):
+**5.5.1. CODEOWNERS** в корне репо. Минимальный шаблон (хэндлы спросить у пользователя — реальные usernames/команды платформы из §0 `vcs_platform`: GitHub users/teams или GitLab users/groups):
 
 ```
 # Базовый шаблон — обновите хэндлы под вашу команду
 AGENTS.md                @<architects>
 .claude/agents/          @<architects>
-.claude/commands/        @<architects>
+.claude/skills/          @<architects>
 .claude/skills/          @<architects>
 playbooks/               @<architects>
 scripts/                 @<architects>
@@ -168,14 +209,15 @@ security/                @<security-team>
 docs/adr/                @<architects>
 docs/product/            @<pm>
 docs/idea/               @<pm>
-.gitlab-ci.yml           @<devops>
-.gitlab/                 @<architects>
 CODEOWNERS               @<architects>
+# CI/CD — оставь строку своей платформы (vcs_platform из §0):
+.github/workflows/       @<devops>      # vcs_platform=github
+.gitlab-ci.yml           @<devops>      # vcs_platform=gitlab
 ```
 
-Спроси пользователя одним блоком: «Кто владельцы (хэндлы GitLab) для: architects, security-team, pm, devops? Можно одного человека на несколько ролей. Если групп ещё нет — впиши плейсхолдеры `@<role>` и обнови позже».
+Спроси пользователя одним блоком: «Кто владельцы (хэндлы GitHub/GitLab) для: architects, security-team, pm, devops? Можно одного человека на несколько ролей. Если групп ещё нет — впиши плейсхолдеры `@<role>` и обнови позже». Удали CI/CD-строку чужой платформы (синтаксис CODEOWNERS одинаков на GitHub и GitLab; корень читают обе).
 
-**5.5.2. MR template** — `.gitlab/merge_request_templates/default.md`. Базовый шаблон описания MR (что сделано, как протестировано, чеклист автора, ссылка на задачу через `tracker_url` + `id_prefix`). Создаётся автоматически (см. `templates/merge_request_template.md` в семени методологии — он копируется).
+**5.5.2. Шаблон ревью** — уже материализован в Шаге 1.6 по `vcs_platform`: `github` → `.github/pull_request_template.md`, `gitlab` → `.gitlab/merge_request_templates/default.md`. Базовый шаблон (что сделано, как протестировано, чеклисты автора/ревьюера, ссылка на задачу через `tracker_url` + `id_prefix`). Здесь только убедись, что файл на месте; правки хэндлов/трекера — по необходимости.
 
 **5.5.3. `.gitignore` — добавить личные конфиги** (если их там ещё нет):
 
@@ -197,8 +239,8 @@ EOF
 **Перед заполнением ADR прочитай реальную версию методологии:**
 
 ```bash
-METHODOLOGY_VERSION=$(cat VERSION 2>/dev/null || echo "unknown")
-# Например: "0.1.0". Если файла VERSION нет — методология скопирована со старой ревизии.
+METHODOLOGY_VERSION=$(cat METHODOLOGY_VERSION 2>/dev/null || echo "unknown")
+# Например: "0.1.0". Если файла METHODOLOGY_VERSION нет — методология скопирована со старой ревизии.
 ```
 
 Подставь это значение в поле Context ADR вместо плейсхолдера `X.Y`. Это нужно, чтобы через полгода можно было понять, на какой версии методологии стартовал проект — и какие migration guides применять для апгрейда.
@@ -217,7 +259,7 @@ YYYY-MM-DD
 
 ## Context
 
-Проект инициализирован из methodology-seed (версия <значение из VERSION, например 0.1.0>). Источники наполнения:
+Проект инициализирован из methodology-seed (версия <значение из METHODOLOGY_VERSION, например 0.1.0>). Источники наполнения:
 - inbox/ — список конкретных файлов
 - Обсуждения в чате с AI на дату инициализации
 
@@ -249,26 +291,30 @@ YYYY-MM-DD
 - [docs/product/vision.md](../product/vision.md)
 ```
 
-Допиши строку в индекс ADR в `AGENTS.md` §3.
+Индекс ADR (`docs/adr/INDEX.md`) обновится автоматически на pre-commit (`scripts/build-adr-index.py`) — вручную ничего не дописывай.
 
-### Шаг 7. Первый ретро
+### Шаг 7. Заметка об инициализации
 
-`retrospectives/YYYY-MM-DD_HH-MM_init-project.md` — кратко 5 пунктов про сам процесс инициализации.
+В team+ai посессионные ретро **не коммитятся** ([AGENTS.md §4.1](../AGENTS.md#41-имена-файлов)): общекомандные ретро пишутся после релиза (`/retro`). Если хочется зафиксировать наблюдения процесса инициализации — держи их в личных заметках вне репо (или в `CLAUDE.local.md`); в репо они не входят.
 
 ### Шаг 8. Первый коммит
 
 ```bash
-git add AGENTS.md CLAUDE.md CODEOWNERS .gitlab/ .gitignore docs/ retrospectives/
+git add AGENTS.md CLAUDE.md CODEOWNERS .gitignore docs/
+# Материализованные платформенные файлы (из Шага 1.6):
+git add .github/ 2>/dev/null || git add .gitlab-ci.yml .gitlab/
 git commit -m "chore: bootstrap project from team+ai seed
 
 - Read inbox/ and populated docs/idea/ + docs/product/
-- Filled AGENTS.md §0 (team config) and §5
-- Created CODEOWNERS and MR template
-- Created bootstrap ADR
-- Created first retrospective"
+- Filled AGENTS.md §0 (team config, vcs_platform) and §5
+- Materialized CI + review template for <vcs_platform>
+- Created CODEOWNERS
+- Created bootstrap ADR"
 ```
 
-**Без push.** Первый push в `main` делает Maintainer репозитория (он же обычно создаёт сам репозиторий в GitLab). **После первого push на GitLab нужно включить branch protection на `main`** (Settings → Repository → Protected branches) — иначе остальные правила методологии не сработают на стороне сервера. Подскажи пользователю это явно.
+**Без push.** Первый push в `main` делает Maintainer репозитория (он же обычно создаёт сам репозиторий на хостинге). **После первого push нужно включить server-side защиту `main`** — иначе остальные правила методологии не сработают на стороне сервера. Подскажи пользователю явно, по платформе (`vcs_platform` из §0):
+- **GitHub:** Settings → Branches → Add branch protection rule (или Rulesets) для `main`: require PR before merging, require 1 approval, require status checks (CI job'ы), require review from Code Owners.
+- **GitLab:** Settings → Repository → Protected branches для `main`: запретить прямой push, требовать MR + approval; «Require approval from code owners» — чтобы `CODEOWNERS` enforce'ился.
 
 ### Шаг 9. Запусти /doctor
 
@@ -288,7 +334,6 @@ git commit -m "chore: bootstrap project from team+ai seed
 > - `docs/idea/` — 5 файлов (X наполненных, Y заглушек)
 > - `AGENTS.md` — заголовок и one-liner
 > - Первый ADR (`YYYYMMDD-HHmm-bootstrap.md`)
-> - Первая ретроспектива
 >
 > **Состояние окружения:** см. вывод `/doctor` выше. Если в required чего-то нет — лучше доустановить перед `/adopt-architecture` и `/adopt-stack`.
 >
@@ -296,10 +341,10 @@ git commit -m "chore: bootstrap project from team+ai seed
 > - Заполнить заглушки: `<список разделов>` (есть план `plans/YYYY-MM-DD-fill-idea-gaps.md`)
 > - Когда идея проработана — `/adopt-architecture` (Phase 0.5)
 > - Когда определимся со стеком — `/adopt-stack` (Phase 1)
-> - **Сделать первый push в `main` (Maintainer) и включить branch protection на `main` в GitLab** — обязательно до того, как другие разработчики начнут работать.
+> - **Сделать первый push в `main` (Maintainer) и включить server-side защиту `main`** (GitHub branch protection/ruleset или GitLab protected branches — см. Шаг 8) — обязательно до того, как другие разработчики начнут работать.
 > - Дать команде ссылку на репо. Остальные разработчики после клонирования запускают `/onboard-developer` (настроит личные конфиги, не затронет командное).
 >
-> Закоммитил локально. Push в `main` — только сейчас, разово, Maintainer'ом репозитория. Все последующие изменения — через feature-ветки и MR.
+> Закоммитил локально. Push в `main` — только сейчас, разово, Maintainer'ом репозитория. Все последующие изменения — через feature-ветки и MR/PR.
 
 ## Что НЕ делает init-project
 
@@ -317,14 +362,14 @@ git commit -m "chore: bootstrap project from team+ai seed
 - [ ] `docs/idea/01-idea.md` имеет содержимое.
 - [ ] `AGENTS.md` §0 заполнен: PROJECT_NAME, one-liner, **team_size**, **external_tracker**, **tracker_url**, **id_prefix**.
 - [ ] `CODEOWNERS` создан с реальными хэндлами или плейсхолдерами `@<role>`.
-- [ ] `.gitlab/merge_request_templates/default.md` существует.
+- [ ] `vcs_platform` определён и записан в `AGENTS.md §0`; материализован один вариант CI+шаблона ревью, `ci-templates/` удалён.
+- [ ] Шаблон ревью на месте: `.github/pull_request_template.md` (github) или `.gitlab/merge_request_templates/default.md` (gitlab).
 - [ ] `.gitignore` содержит `CLAUDE.local.md` и `.claude/settings.local.json`.
-- [ ] Первый ADR создан и в его Context подставлена реальная версия методологии из `VERSION`.
-- [ ] Первый ретро создан.
+- [ ] Первый ADR создан и в его Context подставлена реальная версия методологии из `METHODOLOGY_VERSION`.
 - [ ] `scripts/validate-links.sh` зелёный.
 - [ ] Локальный коммит сделан, не запушен.
 - [ ] `/doctor` запущен (хотя бы один раз).
-- [ ] **Пользователь напомнен**: первый push в `main` — разово Maintainer'ом, потом включить branch protection на `main` в GitLab.
+- [ ] **Пользователь напомнен**: первый push в `main` — разово Maintainer'ом, потом включить server-side защиту `main` (GitHub branch protection/ruleset или GitLab protected branches).
 
 ## Связки
 

@@ -10,11 +10,26 @@
 # Признак «прогон в процессе»: существует .claude/autopilot-checkpoint.md И у активного плана
 # есть невыполненные пункты "## Критерий приёмки". Иначе — молча выходит (exit 0).
 #
-# stdin: JSON хука (source). Вывод: один валидный JSON-объект с additionalContext (без jq —
-# сообщение однострочное, без кавычек/переносов). Регистрируется в .claude/settings.local.json.
+# stdin: JSON хука (source). Вывод: один валидный JSON-объект с additionalContext.
+# Строка additionalContext экранируется функцией json_escape (без jq/python —
+# хук лёгкий), чтобы спецсимволы в пути плана не ломали JSON. Регистрируется
+# в .claude/settings.local.json.
 #
 
 set -euo pipefail
+
+# Экранирование строки для безопасной вставки в JSON-строковый литерал.
+# Покрывает спецсимволы, которые теоретически может содержать путь плана
+# (бэкслеш, кавычка, табы/переводы строк). Совместимо с bash 3.2.
+json_escape() {
+  local s=$1
+  s=${s//\\/\\\\}    # бэкслеш — первым, иначе экранируем уже добавленные
+  s=${s//\"/\\\"}    # двойная кавычка
+  s=${s//$'\t'/\\t}
+  s=${s//$'\r'/\\r}
+  s=${s//$'\n'/\\n}
+  printf '%s' "$s"
+}
 
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 CHECKPOINT="$REPO_ROOT/.claude/autopilot-checkpoint.md"
@@ -55,6 +70,6 @@ fi
 PLAN_REL="${ACTIVE_PLAN#"$REPO_ROOT"/}"
 MSG="Autopilot: похоже, идёт незавершённый автономный прогон по плану ${PLAN_REL} (невыполнено пунктов критерия приёмки: ${UNCHECKED}). Прежде чем действовать — прочитай этот план (Фазы, Критерий приёмки, Журнал автономного прогона) и git log, восстанови состояние и продолжи с первой невыполненной фазы в своей feature-ветке; не начинай заново. Для продолжения: /autopilot --resume."
 
-printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' "$MSG"
+printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' "$(json_escape "$MSG")"
 
 exit 0

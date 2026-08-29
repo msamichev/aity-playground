@@ -16,7 +16,7 @@
 AGENTS.md                   @msamichev @msamichev
 CLAUDE.md                   @msamichev @msamichev
 METHODOLOGY.md              @msamichev @msamichev
-VERSION                     @msamichev
+METHODOLOGY_VERSION                     @msamichev
 CHANGELOG.md                @msamichev
 
 # Claude Code: команды, агенты, настройки
@@ -45,3 +45,7 @@ docs/idea/                  @msamichev
 .gitlab/                    @msamichev
 .pre-commit-config.yaml     @msamichev
 CODEOWNERS                  @msamichev
+
+# CI и шаблоны ревью (добавлено при апгрейде до 0.17)
+.github/workflows/          @msamichev     # vcs_platform=github
+.github/                    @msamichev     # vcs_platform=github

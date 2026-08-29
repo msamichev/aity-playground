@@ -84,6 +84,7 @@
 - `Bash(cargo publish*)` — публикация crate
 - `Bash(twine upload*)` — публикация Python-пакета
 - `Bash(gh release create*)` — создание GitHub release
+- `Bash(glab release create*)` — создание GitLab release
 - `Bash(pip install*)` — установка зависимостей в окружение
 - `Bash(npm install*)` — то же
 - `Bash(brew install*)` — то же
@@ -130,9 +131,11 @@
 
 Эти меры **не управляются методологией**, но рекомендуются для production-репозиториев. Включи их под себя на уровне платформы:
 
-### Branch protection на GitLab — обязательно для team+ai
+### Branch protection — обязательно для team+ai (GitHub и GitLab)
 
-В team+ai эти настройки **обязательны** для работы методологии (не опциональны). Применяются Maintainer'ом после первого push:
+В team+ai эти настройки **обязательны** для работы методологии (не опциональны). Применяются Maintainer'ом после первого push — по платформе из `AGENTS.md §0` `vcs_platform`:
+
+**GitLab** (Settings → Repository / Merge requests):
 
 - **Protected branches** для `main`:
   - Allowed to push and merge: **No one** — прямой push запрещён всем.
@@ -140,16 +143,18 @@
   - Allow force push: **Off**.
   - Require approval from code owners: **On** (если есть `CODEOWNERS`).
 - **Protected tags** — паттерн `v*`, allowed to create: Maintainers. **Запрещено** удалять и переписывать release-теги.
-- **Merge requests:**
-  - Squash commits when merging: Encourage / Require.
-  - Pipelines must succeed.
-  - All threads must be resolved.
-  - Delete source branch by default.
-  - Prevent approval by author.
+- **Merge requests:** Squash commits when merging: Encourage / Require · Pipelines must succeed · All threads must be resolved · Delete source branch by default · Prevent approval by author.
 - **Merge request approvals:** минимум 1 approval от Developer+.
 - **CI/CD:** production-секреты — Protected + Masked.
 
-Без этого настройки методологии на сервере не enforce'ятся — pre-push hook можно обойти `--no-verify`, и тогда защиту держит только GitLab.
+**GitHub** (Settings → Rules → Rulesets, или классические Branch protection rules):
+
+- **Ruleset для `main`:** Restrict deletions · Block force pushes · Require a pull request before merging (required approvals: **1**, Require review from Code Owners: **On**, Dismiss stale approvals — по вкусу) · Require status checks to pass (выбери jobs из `.github/workflows/ci.yml`) · Require conversation resolution before merging.
+- **Ruleset для тегов `v*`:** Restrict creations (только Maintainer-роль/bypass list) · Restrict deletions · Block force pushes — release-теги не удаляются и не переписываются.
+- **Settings → General → Pull Requests:** Allow squash merging: **On** (желательно единственный вариант) · Automatically delete head branches: **On**.
+- **Secrets and variables → Actions:** production-секреты — только в environment с required reviewers.
+
+Без этого настройки методологии на сервере не enforce'ятся — pre-push hook можно обойти `--no-verify`, и тогда защиту держит только серверная платформа (GitHub/GitLab).
 
 ### Shell aliases на машине разработчика
 

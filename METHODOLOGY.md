@@ -1,10 +1,10 @@
 # Методология работы команды 4-7 человек + AI
 
-> Каркас для проектов, где небольшая команда работает совместно, и **каждый разработчик активно использует AI-ассистента** (Claude Code, Cursor, Aider, Codex CLI) как соавтора. Командная работа организована по GitLab Flow с обязательными Merge Request и защищённым `main`.
+> Каркас для проектов, где небольшая команда работает совместно, и **каждый разработчик активно использует AI-ассистента** (Claude Code, Cursor, Aider, Codex CLI) как соавтора. Командная работа организована по feature-branch flow (совместимо с GitLab Flow и GitHub Flow) с обязательным code review request (MR/PR) и защищённым `main`. Платформа хостинга (GitHub или GitLab) — поле `vcs_platform` в `AGENTS.md §0`; методология работает на обеих.
 > Не зависит от языка программирования. Подходит для любого типа продукта.
-> Версия — см. [VERSION](VERSION). История изменений — [CHANGELOG.md](CHANGELOG.md). Миграции между версиями — [migrations/](migrations/).
+> Версия — см. [METHODOLOGY_VERSION](METHODOLOGY_VERSION). История изменений — [CHANGELOG.md](CHANGELOG.md). Миграции между версиями — [migrations/](migrations/).
 
-**Краткая характеристика:** это **Spec-Driven Development для команды с AI** — спецификация (идея, принципы, ADR) первична, код выводится из неё, разработчики используют AI как соавтора, координация через MR с обязательным человеческим ревью. Методология базируется на [`solo+ai`](https://github.com/msamichev/methodology-ai/tree/main/solo+ai) и адаптирована под GitLab Flow и параллельную работу нескольких разработчиков (раздел [«Командная специфика»](#12-командная-специфика)).
+**Краткая характеристика:** это **Spec-Driven Development для команды с AI** — спецификация (идея, принципы, ADR) первична, код выводится из неё, разработчики используют AI как соавтора, координация через MR/PR с обязательным человеческим ревью. Методология базируется на [`solo+ai`](https://github.com/msamichev/methodology-ai/tree/main/solo+ai) и адаптирована под feature-branch flow (GitLab/GitHub) и параллельную работу нескольких разработчиков (раздел [«Командная специфика»](#12-командная-специфика)).
 
 В мейнстриме SDD стал термином в 2025-2026: GitHub Spec Kit, Anthropic Skills, AGENTS.md как открытый стандарт — все они продвигают одну идею: AI работает гораздо лучше, когда сначала есть **точная и доступная спецификация**, а не «попробуй угадать». Эта методология — практическое воплощение SDD для команды разработчиков с AI.
 
@@ -18,7 +18,7 @@
 - `/adopt-stack` — когда определились со стеком, создаёт структуру кода и настраивает проверки качества (делает первый разработчик; команда подтверждает через MR).
 - `/plan <название>` — план новой фичи (по одной задаче из внешнего трекера). Спрашивает ID задачи.
 - `/save-all` — коммит и push **в свою feature-ветку** (не в `main`).
-- `/open-mr` — открыть Merge Request в `main` через `glab` или печатает URL для GitLab UI.
+- `/open-mr` (`/open-pr`) — открыть MR/PR в `main` через `glab` (GitLab) / `gh` (GitHub) или печатает URL для UI.
 - `/adr <название>` — записать архитектурное решение. Индекс ADR обновляется автоматически.
 - `/retro` — общекомандная ретроспектива после релиза.
 
@@ -27,7 +27,7 @@
 - **Решения были задокументированы.** Через ADR — короткие записи «почему сделали так».
 - **Документы были связаны.** В каждом — раздел `## Связки`, связи проверяются автоматически.
 - **Параллельная работа не порождала merge-конфликтов на документации.** Индекс ADR и CHANGELOG-фрагменты — по одному файлу на запись (паттерн GitLab).
-- **Защищённый `main` страховал команду.** Push в `main` блокируется локально (`pre-push-guard.sh`) и на GitLab (branch protection). Любые изменения — через MR + approve другого разработчика + зелёный pipeline + squash on merge.
+- **Защищённый `main` страховал команду.** Push в `main` блокируется локально (`pre-push-guard.sh`) и на сервере (GitHub branch protection/ruleset или GitLab protected branch). Любые изменения — через MR/PR + approve другого разработчика + зелёный CI + squash on merge.
 - **Качество держалось автоматикой, а не дисциплиной.** Pre-commit и CI ловят то, что глаз не поймает; AI-ревью (опционально, отдельный шаблон) — первая линия защиты от шума.
 
 ---
@@ -115,11 +115,13 @@ Claude:
 
 - Новая фича → `/plan <название>` (в начале запускает `/doctor` под `phase-2-feature` — пред-фичный чек окружения) → код → `/full-ahead` (всё прогнать и запушить)
 - Архитектурное решение → `/adr <название>`
-- Конец сессии → `/retro`
+- Вышел релиз (`vX.Y.Z` запушен) → `/retro` (общекомандная ретроспектива релиза; посессионные ретро в team+ai не коммитятся)
 - Появились новые материалы в `inbox/` → `/sync-idea` (подтянет в `docs/idea/`)
 - Сомнения в плане → `/critic` (раскритикует с 4 разных позиций)
 - Раз в месяц — `/skills-audit` (что из установленных skills реально использовал)
 - Окружение проверить — `/doctor` (что установлено, что не хватает)
+
+Это короткий срез. **Полная карта конвейера** — класс задачи (XS/S/M/L) и гейты G0–G6 с критериями прохода — в [playbooks/lifecycle.md](playbooks/lifecycle.md): там видно, какие проверки обязательны на правке одного файла, а какие — только на эпике, и почему MR с approve (G5) обязателен для любого класса.
 
 Всё. Подробности — ниже.
 
@@ -154,7 +156,7 @@ Claude:
 
 - **Fast** ([`scripts/ci-fast.sh`](scripts/ci-fast.sh)) — секунды, каждый commit через git hook: формат, линт, секреты, формат коммитов, валидация связок.
 - **Push** ([`scripts/ci-push.sh`](scripts/ci-push.sh)) — минуты, перед push в feature-ветку: билд + проверка типов, SAST + gitleaks, SCA + license (trivy), тесты + coverage. Дефолт `/full-ahead`.
-- **Deep** ([`scripts/ci-deep.sh`](scripts/ci-deep.sh)) — десятки минут. **Основное место запуска в команде — GitLab CI nightly job** `security-deep:nightly` (см. [`.gitlab-ci.yml`](.gitlab-ci.yml) + операционная инструкция как настроить schedule). Локально — opt-in через `scripts/local-ci.sh --deep` для отладки конкретной регрессии.
+- **Deep** ([`scripts/ci-deep.sh`](scripts/ci-deep.sh)) — десятки минут. **Основное место запуска в команде — nightly CI job** `security-deep:nightly`. Зависит от платформы (`AGENTS.md §0` поле `vcs_platform`): GitHub — `.github/workflows/ci.yml` (`on: schedule`, cron в файле); GitLab — `.gitlab-ci.yml` (schedule настраивается в UI). Локально — opt-in через `scripts/local-ci.sh --deep` для отладки конкретной регрессии.
 
 Плюс короткий [`playbooks/self-review.md`](playbooks/self-review.md) — 7 смысловых пунктов, читает автор **перед `/open-mr`** (не перед каждым checkpoint push). Дополняет [`merge-coordinator`](.claude/agents/merge-coordinator.md) subagent: тот делает структурные проверки (rebase, ADR, changelog-фрагмент, trailers), self-review — смысловые.
 
@@ -192,10 +194,10 @@ Phase 0: Discovery   →   /adopt-architecture   →   Phase 1: Stack   →   о
 - **`docs/architecture/`** — живая архитектура. Растёт по мере прояснения. C4-диаграммы + подпапки (core/data/flows/integrations/nfr/roadmap/stack).
 - **`docs/adr/`** — все архитектурные и техно-значимые решения.
 - **`plans/`** — один план = одна фича. Шаблон в [`plans/TEMPLATE.md`](plans/TEMPLATE.md).
-- **`retrospectives/`** — после каждой сессии. Короткие 5-пунктовые ретро.
+- **`retrospectives/`** — общекомандные ретро **после релиза** (`YYYY-MM-DD-release-vX.Y.Z.md`, одна на релиз). Личные посессионные ретро не коммитятся.
 - **`playbooks/`** — универсальные процедуры команд (читаются любым AI).
 - **`.claude/`** — тонкие skill-обёртки для Claude Code + сгенерированные настройки.
-- **`scripts/`** — `validate-links`, `rename-doc`, `local-ci`, `sync-claude-md`, `gen-claude-deny`, `pre-push-guard`.
+- **`scripts/`** — трёхуровневый CI (`ci-fast`/`ci-push`/`ci-deep` + фасад `local-ci`), `validate-links`, `rename-doc`, `sync-claude-md`, генераторы (`gen-claude-deny`, `gen-cursor-rules`, `gen-copilot-instructions`, `build-adr-index`, `build-changelog`), guard-ы (`pre-push-guard`, `stop-checklist`), `dora-collect`, `autopilot-*` хуки.
 
 Папки с кодом (`backend/`, `frontend/`, `src/` и т.д.) появляются на `/adopt-stack`.
 
@@ -267,15 +269,24 @@ playbooks/<name>.md            ← Источник правды (обычный
 | `/skills-suggest` | Фокусированный разбор только по skills (детально под фазу + стек) |
 | `/skills-audit` | Раз в месяц — что из установленных skills использовал |
 | `/plan <название>` | Создать план фичи |
-| `/retro` | Ретроспектива сессии (5 пунктов) |
+| `/retro` | Общекомандная ретроспектива после релиза (+ DORA Four Keys) |
 | `/adr <название>` | Записать архитектурное решение |
-| `/save` / `/save-all` | Коммит / коммит + push |
-| `/full-ahead` | «Полный вперёд»: всё прогнать → исправить → запушить |
+| `/save` / `/save-all` | Коммит / коммит + push **в feature-ветку** |
+| `/open-mr` (`/open-pr`) | Открыть MR/PR в `main` из feature-ветки (по `vcs_platform`) — ключевая команда feature-branch flow |
+| `/full-ahead` | «Полный вперёд»: всё прогнать → исправить → запушить в feature-ветку |
 | `/critic` | Раскритиковать текущий план с 4 разных позиций |
 | `/sync-idea` | Подтянуть новые материалы из `inbox/` в `docs/idea/` |
 | `/check-links` | Подробный отчёт по графу связей |
 
 Полная таблица с триггерными фразами — в [`AGENTS.md §6`](AGENTS.md). Сами playbooks — в [`playbooks/`](playbooks/). Каталог рекомендуемых skills — [`.claude/recommended-skills.md`](.claude/recommended-skills.md). Каталог ожидаемых инструментов — [`.claude/expected-tools.md`](.claude/expected-tools.md).
+
+### 6.1 Автономный режим и автопилот
+
+Для крупных задач есть опциональный **autonomous mode** (флаг `autonomous_mode: enabled` в `AGENTS.md §0`, по умолчанию выключен). В team+ai он работает **только в собственной feature-ветке** (после `git rebase origin/main`) и никогда не пишет в `main`. В нём `/plan` собирает все вопросы одним блоком и формализует `## Критерий приёмки`; `/full-ahead` добавляет four-gate ревью read-only субагентами (code-reviewer, test-runner, security-auditor, merge-coordinator); Stop hook `scripts/stop-checklist.sh` проверяет финальные инварианты (включая «ветка — не `main`/защищённая»).
+
+Поверх режима работает **`/autopilot`** — исполнитель многофазного плана в feature-ветке: на каждой фазе код → four-gate → зелёный `ci-push.sh` → коммит фазы с `Refs:` **без push** → журнал прогона. Push и `/open-mr` остаются ручными. Длинные прогоны **восстановимы** (`/autopilot --resume`) и переживают авто-компакт. Предохранители: проверка ветки + чистый git-tree + чекпоинт отката, allowlist, жёсткий deny-лист.
+
+Полноценно работает в Claude Code (нативные субагенты и хуки); в других AI деградирует в single-agent с осведомлённостью о ролях. Подробности — `AGENTS.md §6.1`, [`playbooks/autonomous-mode.md`](playbooks/autonomous-mode.md), [`playbooks/autopilot.md`](playbooks/autopilot.md).
 
 ---
 
@@ -309,21 +320,50 @@ playbooks/<name>.md            ← Источник правды (обычный
 
 ## 9. Качество кода
 
-Локальный CI разнесён по трём уровням — Fast / Push / Deep — чтобы pre-push гейт перед feature-веткой укладывался в минуты, а тяжёлые проверки (mutation, SBOM, container scan) выполнялись централизованно в GitLab nightly, не умножая время команды на N разработчиков. Обоснование — [ADR-1432](https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260518-1432-split-local-ci-into-tiers.md) + [team+ai-специфика 20260522-1400](https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260522-1400-team-ai-ci-tiers-with-gitlab-nightly-deep.md).
+Локальный CI разнесён по трём уровням — Fast / Push / Deep — чтобы pre-push гейт перед feature-веткой укладывался в минуты, а тяжёлые проверки (mutation, SBOM, container scan) выполнялись централизованно в nightly CI (GitHub Actions / GitLab CI по `vcs_platform`), не умножая время команды на N разработчиков. Обоснование — [ADR-1432](https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260518-1432-split-local-ci-into-tiers.md) + [team+ai-специфика 20260522-1400](https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260522-1400-team-ai-ci-tiers-with-gitlab-nightly-deep.md).
 
 | Уровень | Скрипт | Где | Что проверяется |
 |---|---|---|---|
 | **Fast** | [`scripts/ci-fast.sh`](scripts/ci-fast.sh) | локально, каждый commit (git hook) | Формат, линт, секреты, формат коммита, валидация связок |
 | **Push** | [`scripts/ci-push.sh`](scripts/ci-push.sh) | локально, перед push в feature-ветку | Билд + проверка типов; SAST + gitleaks; SCA + license (trivy fs); тесты + coverage |
-| **Deep** | [`scripts/ci-deep.sh`](scripts/ci-deep.sh) | **GitLab CI nightly** (`security-deep:nightly` в [`.gitlab-ci.yml`](.gitlab-ci.yml)); локально — opt-in для отладки | **Mutation testing**; SBOM (CycloneDX); container scan (trivy image) + IaC (checkov, hadolint) |
+| **Deep** | [`scripts/ci-deep.sh`](scripts/ci-deep.sh) | **nightly CI** (`security-deep:nightly`; GitHub `.github/workflows/ci.yml` `on: schedule` / GitLab `.gitlab-ci.yml` schedule); локально — opt-in для отладки | **Mutation testing**; SBOM (CycloneDX); container scan (trivy image) + IaC (checkov, hadolint) |
 
 Плюс [`playbooks/self-review.md`](playbooks/self-review.md) — 7-пунктный смысловой чек-лист, читает автор **перед `/open-mr`**. Дополняет [`merge-coordinator`](.claude/agents/merge-coordinator.md) subagent (структурные vs смысловые проверки).
 
-**Mutation testing** — главный инструмент против «фальшивых» тестов от AI. Тестер специально портит код в разных местах и смотрит, ловят ли это твои тесты. Если тесты есть, но они не реагируют на ломку кода — они бесполезны. Порог: **75% базовый, 85% для критичных модулей**. Живёт в Deep-уровне (GitLab nightly), чтобы не задерживать каждый MR на десятки минут.
+**Mutation testing** — главный инструмент против «фальшивых» тестов от AI. Тестер специально портит код в разных местах и смотрит, ловят ли это твои тесты. Если тесты есть, но они не реагируют на ломку кода — они бесполезны. Порог: **75% базовый, 85% для критичных модулей** (полный прогон — Deep-уровень, nightly CI). С появлением diff-only режимов (StrykerJS incremental, mutmut, cargo-mutants `--in-diff`) в `ci-push.sh` есть опциональный Шаг 6 «Mutation (diff-only)»: порог **≥80% на изменённом коде**, минуты вместо часов — обратная связь до MR, а не в nightly ([мета-ADR 20260611-0531](https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260611-0531-mutation-diff-only-pre-mr-gate.md)).
+
+**Severity-политика security-сканов** ([мета-ADR 20260611-0534](https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260611-0534-sast-severity-policy.md)) — три ступени:
+
+1. **Блокирует push/MR:** semgrep `ERROR`, trivy `HIGH/CRITICAL`, gitleaks — любой finding. Это политика, а не случайные настройки инструментов.
+2. **Findings ниже блока** (semgrep WARNING и т.п.): не блокируют, но фиксируются задачей в трекере с `Refs:` и SLA один спринт.
+3. **Расширение охвата** (semgrep до WARNING, trivy до MEDIUM) — осознанное решение после 2-3 стабильно чистых прогонов, через ADR. Стартовать строже — путь к alert fatigue и выключенному сканеру.
 
 Точные команды под язык подставляются командой `/adopt-stack` в соответствующие скрипты. `scripts/local-ci.sh` остаётся фасадом: без флагов = `ci-push.sh`, `--fast` = `ci-fast.sh`, `--deep` = `ci-push.sh` + `ci-deep.sh` (для локальной отладки).
 
 Команда `/full-ahead` запускает `ci-push.sh`, исправляет автоматические ошибки сама, и пушит в текущую feature-ветку, когда всё зелёное. Перед `/open-mr` автор читает self-review.
+
+---
+
+## 9.1 Тиры моделей: какая модель на какой роли
+
+Роли конвейера стоят по-разному: ошибка в плане размножается на все фазы, а `/save` — это механика, где сильная модель ничего не добавляет. Поэтому методология назначает модель **на роль, а не на фазу**, и говорит **вендор-нейтральными метками**:
+
+| Тир | Назначение |
+|---|---|
+| **T0** | frontier — только эскалация из T1 |
+| **T1** | reasoning — планирование, критика, безопасность |
+| **T2** | execution — код, тесты, ревью, ресёрч |
+| **T3** | cheap — механические и структурные проверки |
+
+Конкретные модели записываются **один раз** — в `AGENTS.md §1`, поле `model_tiers`. В playbooks, скиллах и агентах имён моделей нет: они устаревают за квартал, а метки — нет. **Поле можно не заполнять** — тогда всё работает как раньше, одна модель на всё.
+
+Три вещи, которые стоит знать до того, как начнёшь «оптимизировать»:
+
+- **Сначала `effort`, потом тир.** Разрыв соседних тиров по цене невелик, а лестница `low…max` даёт сопоставимый диапазон.
+- **Переключать модель по ходу сессии — анти-паттерн.** Prompt-кэш привязан к модели: смена инвалидирует его целиком, и весь контекст оплачивается заново. Удешевляемая роль уходит **в субагента** со своей моделью, а основная сессия держит одну.
+- **Критик обязан быть независимым.** Изолированный контекст и антагонистичный промпт — обязательны всегда; другое семейство моделей — желательно, но это **частичная** защита, а не замена первым двум.
+
+Полная карта ролей, политика эскалации (reflect → replan → тир выше → человек) и границы применимости — [`playbooks/lifecycle.md`](playbooks/lifecycle.md), раздел «Тиры моделей по ролям».
 
 ---
 
@@ -344,7 +384,7 @@ playbooks/<name>.md            ← Источник правды (обычный
 | `AGENTS.md` | | ✓ (open standard, читают многие) |
 | `playbooks/*.md` | | ✓ (обычный Markdown) |
 | `METHODOLOGY.md`, `README.md`, `docs/` | | ✓ |
-| `scripts/*.sh` (validate-links, rename-doc, local-ci, sync-claude-md, gen-claude-deny, pre-push-guard) | | ✓ (bash) |
+| `scripts/*` (ci-fast/ci-push/ci-deep + local-ci, validate-links, rename-doc, sync-claude-md, gen-*, build-*, dora-collect, pre-push-guard, stop-checklist, autopilot-*) | | ✓ (bash/python) |
 | `.pre-commit-config.yaml` | | ✓ |
 | `.gitignore` | | ✓ |
 
@@ -376,7 +416,7 @@ playbooks/<name>.md            ← Источник правды (обычный
 
 Cursor использует свой формат — `.cursor/rules/<name>.mdc`. Логика та же, что у `.claude/skills/`: тонкая обёртка с указанием на playbook.
 
-**Что нужно сделать однократно (примерно 12 файлов):**
+**Что нужно сделать однократно (по одному файлу на каждую команду из `AGENTS.md §6`):**
 
 ```bash
 mkdir -p .cursor/rules
@@ -395,7 +435,7 @@ alwaysApply: false
 
 После этого Cursor подхватывает команды по тому же принципу, что и Claude Code.
 
-(Можно автоматизировать: написать скрипт `scripts/gen-cursor-rules.sh`, который генерирует все 12 файлов из `.claude/skills/`. Скрипт не входит в seed по умолчанию — добавляется когда нужно. См. [playbooks/README.md](playbooks/README.md) для готовых рецептов.)
+(Это автоматизировано: готовый `scripts/gen-cursor-rules.sh` **входит в seed** и генерирует `.cursor/rules/*.mdc` из `.claude/skills/`. Аналогично `scripts/gen-copilot-instructions.sh` генерирует `.github/copilot-instructions.md` из `AGENTS.md`. См. [playbooks/README.md](playbooks/README.md).)
 
 ### Чат-LLM без файлового доступа (DeepSeek, Minimax, GLM, Qwen и т.п.)
 
@@ -434,9 +474,16 @@ alwaysApply: false
 
 ## 10.1 Версионирование методологии
 
-Сама методология версионируется по [Semantic Versioning](https://semver.org/) — отдельно от приложения, которое ты в ней пишешь.
+Сама методология версионируется по [Semantic Versioning](https://semver.org/) — **отдельно** от приложения, которое команда в ней пишет. Две версии не путать:
 
-- **[`VERSION`](VERSION)** — одна строка `MAJOR.MINOR.PATCH`. Это **версия методологии** в твоей копии (не версия твоего продукта). Скопировал семь — VERSION фиксирует исходный baseline; затем правишь под себя — bump'ишь и записываешь в CHANGELOG.
+| Что версионируем | Где | Какой командой |
+|---|---|---|
+| **Методология** (этот шаблон) | `METHODOLOGY_VERSION` + `CHANGELOG.md` | [`/release`](playbooks/release.md) |
+| **Ваш продукт** | манифест стека (`package.json`/`pyproject.toml`/…) + changelog продукта | [`/release-product`](playbooks/release-product.md) |
+
+В скопированном проекте `METHODOLOGY_VERSION` методологии **заморожен** (baseline для migration-гайдов) — двигается только при обновлении самой методологии. Продукт версионируется своими средствами через `/release-product` (мета-ADR `20260612-0600`).
+
+- **[`METHODOLOGY_VERSION`](METHODOLOGY_VERSION)** — одна строка `MAJOR.MINOR.PATCH`. Это **версия методологии** в твоей копии (не версия твоего продукта). Скопировал — METHODOLOGY_VERSION фиксирует исходный baseline; обновляешь методологию — bump'ишь и записываешь в CHANGELOG.
 - **[`CHANGELOG.md`](CHANGELOG.md)** — история изменений в формате [Keep a Changelog](https://keepachangelog.com/).
 - **[`migrations/`](migrations/)** — markdown-гайды для перехода между MINOR/MAJOR версиями. PATCH-ам гайд не нужен.
 
@@ -447,11 +494,26 @@ alwaysApply: false
 
 **Как узнать свою версию:**
 ```bash
-cat VERSION                # короткий способ
-/doctor                    # первая строка отчёта содержит «Методология: solo+ai vX.Y.Z»
+cat METHODOLOGY_VERSION    # короткий способ
+/doctor                    # первая строка отчёта содержит «Методология: team+ai vX.Y.Z»
 ```
 
 При инициализации нового проекта (`/init-project`) текущая версия методологии записывается в bootstrap ADR — это якорь, по которому через полгода можно понять, с какого baseline стартовали и какие migration guides применять.
+
+---
+
+## 11. Что НЕ делаем
+
+| Не делаем | Почему |
+|---|---|
+| Сквозная нумерация ADR (`0001-`, `0002-`) | Коллизии при работе в разных ветках. Используем `YYYYMMDD-HHmm-`. |
+| Wikilinks `[[...]]` | Не работают на GitHub, не понимают IDE и линтеры. Стандартный Markdown лучше. |
+| Merge без ревью другого человека | MR/PR с минимум одним approve от другого разработчика — обязательный гейт team+ai (см. §12). AI-ревью дополняет, не заменяет. |
+| `git add .` без разбора | Только `git add file1 file2` явно. |
+| Force push на `main` | Никогда. История неприкосновенна. |
+| Хранить факты проекта в памяти AI | Только в файлах. Память AI — для привычек. |
+| Большой приватный блок `.business/` | Минимум продуктового — в `docs/product/` (3 файла). |
+| Подключать MCP-серверы веером | Только `context7` (документация библиотек). Остальное — через CLI. |
 
 ---
 
@@ -461,27 +523,27 @@ cat VERSION                # короткий способ
 
 ### 12.1 Роли и где они работают
 
-| Роль | Внешний трекер | GitLab |
+| Роль | Внешний трекер | Хостинг (GitHub / GitLab) |
 |---|---|---|
-| Аналитик / PM | заводит задачи, формулирует требования и критерии приёмки, ведёт спринт, принимает фичи | читает MR при необходимости (Reporter); владеет `docs/product/`, `docs/idea/` через CODEOWNERS |
-| Разработчик | меняет статусы задачи: «В работе» → «На ревью» → «Готово» | создаёт ветку, пишет код в паре с AI, открывает MR, проходит ревью, мержит сам после approve |
-| Ревьюер | — | проверяет MR, оставляет комментарии (must fix / suggest / nit), ставит approve |
-| QA / тестировщик | меняет статусы: «На тестировании» → «Принято» / возврат, заводит баги как новые задачи | Reporter — смотрит что вошло в `dev`/`staging` |
-| Релиз-инженер / тимлид | собирает задачи в «Готово к релизу» | создаёт теги `vX.Y.Z`, запускает деплой `staging` → `prod`, оформляет GitLab Release |
-| Maintainer проекта | — | настраивает branch protection, CI/CD, права, CODEOWNERS |
+| Аналитик / PM | заводит задачи, формулирует требования и критерии приёмки, ведёт спринт, принимает фичи | читает MR/PR при необходимости; владеет `docs/product/`, `docs/idea/` через CODEOWNERS |
+| Разработчик | меняет статусы задачи: «В работе» → «На ревью» → «Готово» | создаёт ветку, пишет код в паре с AI, открывает MR/PR, проходит ревью, мержит сам после approve |
+| Ревьюер | — | проверяет MR/PR, оставляет комментарии (must fix / suggest / nit), ставит approve |
+| QA / тестировщик | меняет статусы: «На тестировании» → «Принято» / возврат, заводит баги как новые задачи | смотрит что вошло в `dev`/`staging` |
+| Релиз-инженер / тимлид | собирает задачи в «Готово к релизу» | создаёт теги `vX.Y.Z`, запускает деплой `staging` → `prod`, оформляет Release (GitHub/GitLab) |
+| Maintainer проекта | — | настраивает защиту веток, CI/CD, права, CODEOWNERS |
 
 Все роли, для которых это применимо, **используют AI-ассистента** как соавтора. AI работает в основном на стороне разработчика и аналитика (формулировки требований, ревью кода через `/critic`, написание тестов, документация). Ревью кода человеком — обязательно, AI его не заменяет (см. [мета-ADR об отложенном AI-ревью](https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260521-1100-team-ai-methodology-on-top-of-solo-ai.md)).
 
-### 12.2 Git-модель и MR-флоу
+### 12.2 Git-модель и MR/PR-флоу
 
 Полные правила — в [`AGENTS.md` §4.3](AGENTS.md#43-git). Кратко:
 
-- `main` защищён, прямой push запрещён локально (`scripts/pre-push-guard.sh`) и на GitLab (branch protection).
-- Любое изменение — через feature-ветку `<тип>/<ID-задачи>-<slug>` + Merge Request.
-- MR требует: 1 approve от другого разработчика (не автора), все обязательные threads разрешены, pipeline зелёный, squash on merge, удаление исходной ветки.
+- `main` защищён, прямой push запрещён локально (`scripts/pre-push-guard.sh`) и на сервере (GitHub branch protection/ruleset или GitLab protected branch — по `vcs_platform`).
+- Любое изменение — через feature-ветку `<тип>/<ID-задачи>-<slug>` + MR/PR.
+- MR/PR требует: 1 approve от другого разработчика (не автора), все обязательные threads/conversations разрешены, CI зелёный, squash on merge, удаление исходной ветки.
 - Branch lifetime ≤ 1 неделя (ориентир 3-5 дней). Hammant ([trunkbaseddevelopment.com](https://trunkbaseddevelopment.com/)) рекомендует ≤2 дня — это допустимый ужесточённый вариант.
 - Релизные теги `vX.Y.Z` защищены: не удаляются, не переписываются.
-- Полный регламент работы с GitLab (роли, среды, hotfix, чеклисты) — отдельный документ в команде (например, `docs/gitlab-workflow.md` или wiki). Методология совместима с регламентом v3.0 и не переписывает его.
+- Полный регламент работы с хостингом и CI (роли, среды, hotfix, чеклисты) — отдельный документ в команде (например, `docs/git-workflow.md` или wiki). Методология совместима с таким регламентом и не переписывает его.
 
 ### 12.3 Что отличается от solo+ai
 
@@ -506,26 +568,11 @@ cat VERSION                # короткий способ
 
 ---
 
-## 11. Что НЕ делаем
-
-| Не делаем | Почему |
-|---|---|
-| Сквозная нумерация ADR (`0001-`, `0002-`) | Коллизии при работе в разных ветках. Используем `YYYYMMDD-HHmm-`. |
-| Wikilinks `[[...]]` | Не работают на GitHub, не понимают IDE и линтеры. Стандартный Markdown лучше. |
-| Code review через Pull Request для соло | Тяжело и медленно. Pre-commit + CI — единственные гейты. |
-| `git add .` без разбора | Только `git add file1 file2` явно. |
-| Force push на `main` | Никогда. История неприкосновенна. |
-| Хранить факты проекта в памяти AI | Только в файлах. Память AI — для привычек. |
-| Большой приватный блок `.business/` | Минимум продуктового — в `docs/product/` (3 файла). |
-| Подключать MCP-серверы веером | Только `context7` (документация библиотек). Остальное — через CLI. |
-
----
-
 ## Связки
 
 - [AGENTS.md](AGENTS.md) — корневой контракт для AI
 - [README.md](README.md) — обзор для людей
-- [VERSION](VERSION) — текущая версия методологии
+- [METHODOLOGY_VERSION](METHODOLOGY_VERSION) — текущая версия методологии
 - [CHANGELOG.md](CHANGELOG.md) — история изменений
 - [migrations/](migrations/) — гайды перехода между версиями
 - [docs/adr/template.md](docs/adr/template.md) — шаблон ADR

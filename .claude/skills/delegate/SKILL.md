@@ -12,7 +12,7 @@ description: Maintainer-side fan-out — decompose a LARGE task into disjoint na
 ## Что делать
 
 1. Открой `playbooks/delegate.md` (через инструмент чтения файлов).
-2. Выполни описанную там процедуру пошагово: рубрика декомпозиции (контракт-first → карта владения файлами → потолок 3–5 → правило масштаба → самодостаточный промпт) → поток (уточни → план/ADR → **подтверждение** → task-файлы → `queue.sh` через `AITY_HOME` → `dashboard.sh`).
+2. Выполни описанную там процедуру пошагово: общая рубрика декомпозиции **G0** (контракт-first → карта владения файлами → правило масштаба → самодостаточность; источник — [`playbooks/lifecycle.md`](../../../playbooks/lifecycle.md)) + специфика флота (потолок 3–5 воркеров, самодостаточный промпт под бота) → поток (уточни → эпик/ADR → **подтверждение** → task-файлы → `queue.sh` через `AITY_HOME` → `dashboard.sh`).
 3. Не отклоняйся от шагов: дорогой fan-out запускай **только после подтверждения**; подзадачи, делящие файлы, — **секвенс**, не параллель; путь к инструменту — через `AITY_HOME`, не хардкод; **ревью и мерж PR ботов оставляй мейнтейнеру** — `/delegate` доводит до PR, не дальше и не мержит.
 
 ## Почему так
@@ -23,6 +23,7 @@ description: Maintainer-side fan-out — decompose a LARGE task into disjoint na
 ## Связки
 
 - [playbooks/delegate.md](../../../playbooks/delegate.md) — источник правды
+- [playbooks/lifecycle.md](../../../playbooks/lifecycle.md) — общая рубрика G0 (декомпозиция), частным случаем которой является fan-out на флот
 - [playbooks/plan.md](../../../playbooks/plan.md) — план + контракты между подзадачами
 - [playbooks/open-mr.md](../../../playbooks/open-mr.md) — ревью PR ботов мейнтейнером (за человеком)
 - [playbooks/autopilot.md](../../../playbooks/autopilot.md) — контраст: одно-агентная автономия в своей ветке

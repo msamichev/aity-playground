@@ -41,3 +41,25 @@ jobs:
 
       - name: Tests + coverage
         run: npm run test:coverage
+
+  validate-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: scripts/validate-links.sh --report
+
+  build-adr-index-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 scripts/build-adr-index.py --check
+
+  # Каждый PR обязан добавить changelog-фрагмент (changelogs/unreleased/<ID>-slug.md,
+  # паттерн «один файл = одна запись», AGENTS.md §9). Если запись не нужна —
+  # маркер [skip changelog] в заголовке PR. fetch-depth: 0 нужен git diff против base.sha.

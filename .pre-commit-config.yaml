@@ -1,7 +1,7 @@
 # Pre-commit configuration.
 #
 # Базовый набор: работает в Phase 0 (нет кода). После /adopt-stack
-# дополняется стек-специфичными хуками (см. METHODOLOGY.md §7).
+# дополняется стек-специфичными хуками (см. METHODOLOGY.md §9 «Качество кода»).
 #
 # Установка:
 #   pip install pre-commit
@@ -77,6 +77,30 @@ repos:
         entry: python3 scripts/build-adr-index.py
         language: system
         files: ^docs/adr/.*\.md$
+        pass_filenames: false
+
+      - id: skill-playbook-parity
+        name: check skill↔playbook parity
+        entry: scripts/check-skill-playbook-parity.sh
+        language: system
+        files: ^(\.claude/skills/|playbooks/|prompts/)
+        pass_filenames: false
+
+      # gen-cursor / gen-copilot — производные для opt-in вендоров (Cursor, Copilot).
+      # Режим --check-if-present: пропуск, если артефакт не сгенерирован; иначе ловит
+      # дрейф источник→производное (не регенерирует молча — только сигналит).
+      - id: gen-cursor-rules
+        name: check .cursor/rules sync with .claude/skills (if generated)
+        entry: scripts/gen-cursor-rules.sh --check-if-present
+        language: system
+        files: ^\.claude/skills/.*/SKILL\.md$
+        pass_filenames: false
+
+      - id: gen-copilot-instructions
+        name: check .github/copilot-instructions.md sync with AGENTS.md (if generated)
+        entry: scripts/gen-copilot-instructions.sh --check-if-present
+        language: system
+        files: ^AGENTS\.md$
         pass_filenames: false
 
   # ---------- Pre-push защита ----------

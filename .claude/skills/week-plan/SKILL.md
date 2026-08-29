@@ -1,6 +1,6 @@
 ---
 name: week-plan
-description: Create or update a weekly plan with up to 5 key results. Use when the user says "/week-plan", "давай план на неделю", "что делаем эту неделю", "план недели". The skill creates plans/weeks/YYYY-WNN.md (ISO week) with up to 5 prioritized goals for the week, capacity check, and links to relevant feature plans. NOT a daily todo — week-level only. Helps avoid lost-in-the-weeds problem with solo development.
+description: Create or update a weekly plan with up to 5 key results. Use when the user says "/week-plan", "давай план на неделю", "что делаем эту неделю", "план недели". The skill creates plans/weeks/YYYY-WNN.md (ISO week) with up to 5 prioritized goals for the week, capacity check, and links to relevant feature plans. NOT a daily todo — week-level only. Helps the developer keep their personal week focused (team-level planning lives in the external tracker).
 ---
 
 # Week Plan (Claude Code skill wrapper)

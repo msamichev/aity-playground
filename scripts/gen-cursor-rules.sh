@@ -9,6 +9,11 @@
 # Использование:
 #   scripts/gen-cursor-rules.sh             # сгенерировать / обновить
 #   scripts/gen-cursor-rules.sh --check     # проверить актуальность без записи; exit 1 если расходится
+#   scripts/gen-cursor-rules.sh --check-if-present
+#                                           # как --check, но пропуск (exit 0), если .cursor/rules/
+#                                           # ещё нет: Cursor — opt-in вендор, не во всех проектах.
+#                                           # Этот режим — для pre-commit (закрывает дрейф только у тех,
+#                                           # кто уже сгенерировал .cursor/rules/).
 #
 # После генерации Cursor подхватит команды по тому же принципу, что Claude Code:
 # триггерные фразы — в description, тело — ссылка на playbook.
@@ -36,6 +41,14 @@ MODE="${1:-generate}"
 
 SKILLS_DIR=".claude/skills"
 RULES_DIR=".cursor/rules"
+
+# Условный режим для pre-commit: если .cursor/rules/ ещё не сгенерирован,
+# методология не подключала Cursor — молча выходим. Если сгенерирован —
+# ведём себя как --check (ловим дрейф SKILL.md → .mdc).
+if [[ "$MODE" == "--check-if-present" ]]; then
+  [[ -d "$RULES_DIR" ]] || exit 0
+  MODE="--check"
+fi
 
 if [[ ! -d "$SKILLS_DIR" ]]; then
   echo "✗ Не найдена папка $SKILLS_DIR — нет skill'ов для конвертации." >&2

@@ -188,6 +188,10 @@ def check_orphans(all_md: list[Path], root: Path) -> list[str]:
             continue
         if f.parts and f.parts[0] in ("experiments", "inbox"):
             continue
+        # changelog-фрагменты по дизайну ни на что не ссылаются и никем не
+        # линкуются: один файл = одна запись, живут до ближайшего /release.
+        if len(f.parts) >= 2 and f.parts[0] == "changelogs" and f.parts[1] == "unreleased":
+            continue
         if str(f) not in referenced:
             warnings.append(f"orphan: {f} (нет входящих ссылок)")
     return warnings

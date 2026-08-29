@@ -6,8 +6,8 @@
 #   ci-fast.sh — секунды, pre-commit hook (формат, линт, секреты).
 #   ci-push.sh — минуты, перед push в feature-ветку (build, types, SAST, SCA, tests).
 #   ci-deep.sh — десятки минут, opt-in локально для отладки. **Основное место
-#                запуска в команде — GitLab CI nightly job `security-deep:nightly`**
-#                (см. .gitlab-ci.yml).
+#                запуска в команде — nightly CI job `security-deep:nightly`**
+#                (.github/workflows/ci.yml или .gitlab-ci.yml — по vcs_platform).
 #
 # Использование:
 #   scripts/local-ci.sh             # = ci-push.sh (дефолт перед push в feature)
@@ -30,11 +30,8 @@ for arg in "$@"; do
   case "$arg" in
     --fast) MODE="fast" ;;
     --deep) MODE="deep" ;;
-    --skip-mutation)
-      echo "⚠ --skip-mutation устарел: mutation теперь только в --deep (по умолчанию не запускается; основное место — CI nightly)."
-      ;;
     -h|--help)
-      sed -n '2,21p' "$0"
+      tail -n +2 "$0" | grep '^#' | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
