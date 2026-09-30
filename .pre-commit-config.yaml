@@ -103,6 +103,21 @@ repos:
         files: ^AGENTS\.md$
         pass_filenames: false
 
+  # ---------- Гейты autonomous mode ----------
+  #
+  # Проверяет, что блокирующие гейты (code-reviewer, test-runner, условно
+  # security-auditor) прогнаны именно на том diff'е, который сейчас коммитится.
+  # Вне autonomous mode — молчит (no-op). Разовый обход: GATES_SKIP=1 git commit ...
+  # Обоснование — мета-ADR 20260919-1452, реестр гейтов — playbooks/lifecycle.md.
+  - repo: local
+    hooks:
+      - id: gate-ledger
+        name: blocking gates ran on this diff (autonomous mode only)
+        entry: scripts/gate-ledger.sh check --if-autonomous
+        language: system
+        pass_filenames: false
+        always_run: true
+
   # ---------- Pre-push защита ----------
   - repo: local
     hooks:

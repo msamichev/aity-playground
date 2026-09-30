@@ -102,8 +102,7 @@ model: inherit
 ### Проверено и чисто
 - Auth flow / Secret handling / Input validation / ... (2-3 категории, по которым прошёлся и не нашёл проблем).
 
-### Решение
-ОДОБРЕНО / ВЕРНУТЬ В РАБОТУ
+### Решение: ОДОБРЕНО | ВЕРНУТЬ В РАБОТУ | ПРОПУЩЕНО
 ```
 
 «ВЕРНУТЬ В РАБОТУ» — при любом Sev1. Sev2 — блокер для `/release`, suggest для `/save-all`. Sev3 — всегда suggest.
@@ -112,6 +111,21 @@ model: inherit
 
 Цикл Auditor↔Coder ограничен 2 раундами. Если третий раз появляется та же уязвимость — добавь `### Эскалация` с предложением спросить пользователя.
 
+## Запись вердикта в реестр прогонов
+
+Отчёт нужен человеку, но его **факт** должен быть виден машине. Поэтому основная сессия,
+получив твой отчёт, записывает вердикт:
+
+```bash
+<твой отчёт> | scripts/gate-ledger.sh record security-auditor approved   # approved | rework | skipped
+```
+
+Соответствие: `ОДОБРЕНО` → `approved`, `ВЕРНУТЬ В РАБОТУ` → `rework`, `ПРОПУЩЕНО` → `skipped`.
+Эта запись — то, что проверяет машина: pre-commit хук `gate-ledger` не пропустит коммит, если отчёта нет либо он про другой diff.
+
+Хэш области проверки считает только скрипт — сам его не вычисляй и в отчёт не вставляй.
+Контракт целиком — [playbooks/lifecycle.md](../../playbooks/lifecycle.md), раздел «Реестр гейтов».
+
 ## Связки
 
 - [AGENTS.md](../../AGENTS.md) §4.4 — правила безопасности
@@ -119,3 +133,4 @@ model: inherit
 - [playbooks/full-ahead.md](../../playbooks/full-ahead.md) — где этот subagent вызывается в autonomous loop
 - [playbooks/release.md](../../playbooks/release.md) — где этот subagent вызывается перед релизом
 - [мета-ADR `20260520-1700-autonomous-mode-with-readonly-subagents`](https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260520-1700-autonomous-mode-with-readonly-subagents.md) — вводит этот subagent
+- [playbooks/lifecycle.md](../../playbooks/lifecycle.md) — реестр гейтов и единый формат вердикта

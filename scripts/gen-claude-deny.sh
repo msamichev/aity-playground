@@ -2,6 +2,11 @@
 #
 # gen-claude-deny.sh — генерирует .claude/settings.json из security/dangerous-commands.md.
 #
+# Из источника берутся три категории (между HTML-маркерами): deny, ask и allow
+# → permissions.deny / permissions.ask / permissions.allow. permissions.defaultMode
+# НЕ пишется намеренно: режим выбирает пользователь (см. раздел «Режим разрешений
+# Claude Code» в источнике) — проектное значение перебило бы пользовательский auto.
+#
 # Этот скрипт запускается:
 #   1) на pre-commit, если изменился security/dangerous-commands.md или .claude/settings.json
 #   2) вручную при необходимости
@@ -76,6 +81,7 @@ def extract_between(marker_start: str, marker_end: str) -> list[str]:
 
 deny = extract_between("claude-deny-start", "claude-deny-end")
 ask = extract_between("claude-ask-start", "claude-ask-end")
+allow = extract_between("claude-allow-start", "claude-allow-end")
 
 if not deny:
     print(
@@ -84,6 +90,16 @@ if not deny:
     )
     sys.exit(1)
 
+permissions = {
+    "deny": deny,
+    "ask": ask,
+}
+# Категория allow появилась с принципом «граница проекта». Если маркеров в
+# источнике нет (проект на старой версии методологии) — ключ не пишем, чтобы
+# обновлённый генератор выдавал прежний settings.json байт в байт.
+if allow:
+    permissions["allow"] = allow
+
 settings = {
     "$schema": "https://json.schemastore.org/claude-code-settings.json",
     "_comment": (
@@ -91,10 +107,7 @@ settings = {
         "НЕ редактировать руками — изменения будут перезаписаны. "
         "Правь источник в security/dangerous-commands.md."
     ),
-    "permissions": {
-        "deny": deny,
-        "ask": ask,
-    },
+    "permissions": permissions,
     "_skills_note": (
         "Skills этого проекта — в .claude/skills/ (тонкие обёртки над playbooks/). "
         "Установка глобальных skills — в personal config (~/.claude/), не сюда."

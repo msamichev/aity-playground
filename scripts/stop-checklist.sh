@@ -39,7 +39,11 @@ fi
 # Шаблонная строка §0 содержит пример «autonomous_mode: enabled» внутри
 # HTML-комментария — вырезаем комментарии до grep, иначе режим ложно считается
 # включённым на нетронутом шаблоне (false-pass предохранителя).
-if ! sed 's/<!--.*-->//' "$AGENTS_MD" 2>/dev/null | grep -qE '^\*\*Фаза:\*\*.*autonomous_mode:[[:space:]]*enabled'; then
+# Внимание: `grep -q` здесь НЕ используется. При `set -o pipefail` ранний выход `grep -q`
+# убивает предыдущее звено сигналом SIGPIPE, пайплайн возвращает 141, и проверка молча
+# трактуется как «не совпало». Именно так Stop hook переставал срабатывать целиком.
+# Поэтому grep дочитывает вход, а вывод уходит в /dev/null.
+if ! sed 's/<!--.*-->//' "$AGENTS_MD" 2>/dev/null | grep -E '^\*\*Фаза:\*\*.*autonomous_mode:[[:space:]]*enabled' >/dev/null; then
   # Autonomous mode не включён — hook не вмешивается.
   exit 0
 fi
@@ -99,7 +103,7 @@ if [[ -d "$REPO_ROOT/plans" ]]; then
       TEMPLATE.md|README.md) continue ;;
     esac
     # Пропускаем уже выполненные
-    if head -20 "$plan_file" | grep -qiE '(статус|status):[[:space:]]*(выполнено|completed|done|закрыт)'; then
+    if head -20 "$plan_file" | grep -iE '(статус|status):[[:space:]]*(выполнено|completed|done|закрыт)' >/dev/null; then
       continue
     fi
     ACTIVE_PLAN="$plan_file"
@@ -123,6 +127,22 @@ if [[ -n "$ACTIVE_PLAN" ]]; then
     if [[ "$UNCHECKED" -gt 0 ]]; then
       ERRORS+=("план $(basename "$ACTIVE_PLAN"): не выполнено $UNCHECKED пунктов критерия приёмки")
     fi
+  fi
+fi
+
+# -----------------------------------------------------------------------------
+# 5. Блокирующие гейты прогнаны на текущем staged diff
+# -----------------------------------------------------------------------------
+#
+# Основная точка принуждения — pre-commit хук gate-ledger (там staged diff в точности
+# равен тому, что коммитится). Здесь — дублирующая проверка на конец хода: изменения
+# застейджены, а отчёты гейтов отсутствуют или протухли. Обоснование — мета-ADR 20260919-1452.
+
+if [[ -x "$REPO_ROOT/scripts/gate-ledger.sh" ]]; then
+  if ! GATE_OUT="$("$REPO_ROOT/scripts/gate-ledger.sh" check 2>&1 >/dev/null)"; then
+    while IFS= read -r line; do
+      [[ "$line" == "  - "* ]] && ERRORS+=("gate-ledger: ${line#  - }")
+    done <<< "$GATE_OUT"
   fi
 fi
 

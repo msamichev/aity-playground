@@ -18,6 +18,7 @@
   - `/init-project` — один раз, первый разработчик.
   - `/onboard-developer` — каждый следующий разработчик после клонирования.
   - `/adopt-stack`, `/plan`, `/full-ahead`, `/open-mr`, `/adr`, `/retro`, `/release`.
+- **Подтверждения.** Внутри проекта AI работает без вопросов и спрашивает только при выходе за границу проекта (push, публикация, системные установки). Чтобы и Claude Code не спрашивал на каждую команду, включи режим **Auto** — см. [`security/dangerous-commands.md`](security/dangerous-commands.md#режим-разрешений-claude-code).
 
 ## Командная работа
 

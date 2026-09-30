@@ -39,7 +39,7 @@ git log --oneline "$(git describe --tags --abbrev=0 2>/dev/null || echo HEAD)"..
 CI_STRICT=1 scripts/ci-push.sh   # build/types, SAST+secrets, SCA, тесты, code-clone
 ```
 
-Красный → фикс отдельным MR. Сверь статус последнего nightly `security-deep:nightly` (mutation, SBOM, container/IaC). **Security-аудит** по diff с прошлого тега продукта (read-only субагент `security-auditor`, либо чек-лист вручную) — Sev1 блокирует релиз.
+Красный → фикс отдельным MR. Сверь статус последнего nightly `security-deep:nightly` (mutation, SBOM, container/IaC). **Security-аудит** по diff с прошлого тега продукта (read-only субагент `security-auditor`, либо чек-лист вручную) — Sev1 блокирует релиз. Вердикт запиши: `<отчёт> | scripts/gate-ledger.sh record security-auditor approved`.
 
 ## Шаг 3. Предложи уровень bump'а (semver продукта)
 

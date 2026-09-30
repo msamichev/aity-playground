@@ -46,7 +46,7 @@ if [[ -d "$REPO_ROOT/plans" ]]; then
   while IFS= read -r f; do
     [[ -z "$f" ]] && continue
     case "$(basename "$f")" in TEMPLATE.md|README.md) continue ;; esac
-    if head -20 "$f" | grep -qiE '(статус|status):[[:space:]]*(выполнено|completed|done|закрыт)'; then
+    if head -20 "$f" | grep -iE '(статус|status):[[:space:]]*(выполнено|completed|done|закрыт)' >/dev/null; then
       continue
     fi
     ACTIVE_PLAN="$f"

@@ -344,6 +344,8 @@ git commit -m "chore: bootstrap project from team+ai seed
 > - **Сделать первый push в `main` (Maintainer) и включить server-side защиту `main`** (GitHub branch protection/ruleset или GitLab protected branches — см. Шаг 8) — обязательно до того, как другие разработчики начнут работать.
 > - Дать команде ссылку на репо. Остальные разработчики после клонирования запускают `/onboard-developer` (настроит личные конфиги, не затронет командное).
 >
+> **Режим разрешений:** внутри проекта я работаю без подтверждений. Если Claude Code всё равно спрашивает на каждую команду — переключи режим на **Auto** (как — `security/dangerous-commands.md`, раздел «Режим разрешений Claude Code»).
+>
 > Закоммитил локально. Push в `main` — только сейчас, разово, Maintainer'ом репозитория. Все последующие изменения — через feature-ветки и MR/PR.
 
 ## Что НЕ делает init-project

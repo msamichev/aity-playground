@@ -10,7 +10,7 @@
   },
 
   "permissions": {
-    "_comment": "Локальные allow/ask. Не подменяйте deny — он командный и в .claude/settings.json.",
+    "_comment": "Локальные allow/ask. Не подменяйте deny — он командный и в .claude/settings.json. В ask не кладите операции внутри проекта: ask спрашивает в любом режиме, даже в auto, и остановит автономный прогон (принцип границы проекта — security/dangerous-commands.md). Здесь же можно задать личный defaultMode (например acceptEdits); auto из этого файла не действует — его ставят в ~/.claude/settings.json или выбирают в индикаторе режима VS Code.",
     "allow": [],
     "ask": []
   },

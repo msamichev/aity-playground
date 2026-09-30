@@ -227,6 +227,15 @@ node = "20"
 - **Brownfield (reverse-режим):** существующую mise/`.tool-versions`/`.nvmrc`-декларацию **не затирай** — см. раздел «Brownfield» выше.
 - **Обратная совместимость:** проект без `.mise.toml` продолжает работать — песочница фолбэчит на дефолты базового образа.
 
+## Шаг 7.6. Впиши команды стека в `allow`
+
+Чтобы Claude Code в режиме acceptEdits не спрашивал подтверждение на каждый прогон тестов, допиши в [`security/dangerous-commands.md`](../security/dangerous-commands.md), в категорию `allow` (между маркерами `claude-allow-start` и `claude-allow-end`), команды выбранного стека — **поимённо**:
+
+- тесты, линтер, сборка — например `Bash(npm test *)`, `Bash(npm run lint *)`, `Bash(npm run build *)`, `Bash(pytest *)`, `Bash(ruff check *)`, `Bash(go test *)`, `Bash(cargo test *)`;
+- установка зависимостей **из манифеста** — `Bash(npm ci *)`, `Bash(pip install -r *)`, `Bash(uv sync *)`, `Bash(poetry install *)`, `Bash(go mod download *)`.
+
+Команды с префиксом переменной окружения (`CI_MUTATION=1 scripts/ci-push.sh`) добавляй **отдельной строкой** — allow не матчит через присваивание. Не добавляй широкие маски (`Bash(npm *)`, `Bash(npm run *)`, `Bash(python *)`, `Bash(node *)`): это произвольное выполнение кода в обход границы проекта. Установку **новых** пакетов (`npm install <pkg>`, `pip install <pkg>`) в `allow` не клади — перед ней обязателен чек-лист [`security/supply-chain.md`](../security/supply-chain.md). `.claude/settings.json` перегенерирует pre-commit (`scripts/gen-claude-deny.sh`). Принцип — [граница проекта](../security/dangerous-commands.md#принцип-граница-проекта).
+
 ## Шаг 8. Обнови AGENTS.md
 
 - §0: убрать метку `🚧 stack: not yet chosen`, поставить `✅ stack: <type>`.
@@ -298,6 +307,7 @@ git commit -m "feat(scaffold): adopt <type> stack
 > - CI: `<provider>` с уровнями Fast/Push/Deep (deep — nightly)
 > - `scripts/ci-push.sh` и `scripts/ci-deep.sh` под выбранный стек
 > - `.mise.toml` — версии рантаймов выбранного стека (`mise install`)
+> - `allow`-список: команды тестов, сборки и установки из манифеста — в `security/dangerous-commands.md`
 > - ADR: `YYYYMMDD-HHmm-adopt-<type>-stack.md`
 >
 > **Состояние окружения:** см. вывод `/doctor` выше. Если в required или contextual чего-то нет — доустанавливай перед запуском `/full-ahead`.

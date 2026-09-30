@@ -32,7 +32,8 @@ REQUIRE_LINKS_DIRS = (
 )
 
 EXEMPT_FILES = re.compile(r"^(README\.md|INDEX\.md|TEMPLATE\.md|template\.md)$")
-EXCLUDE_DIRS = {".git", "node_modules", "experiments", "inbox"}
+# .gates/ — локальные отчёты гейтов (в .gitignore): по дизайну ни на что не ссылаются и никем не линкуются.
+EXCLUDE_DIRS = {".git", "node_modules", "experiments", "inbox", ".gates"}
 
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)\s]+)\)")
 FENCE_RE = re.compile(r"^[`~]{3,}")

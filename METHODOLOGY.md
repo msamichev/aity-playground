@@ -36,6 +36,8 @@
 
 ### Шаг 1. Распакуй каркас в новую папку
 
+> **Есть клон мета-репозитория [methodology-ai](https://github.com/msamichev/methodology-ai)?** Проще развернуть оттуда: `scripts/new-project.sh [solo|team] [папка]` (или `/new-project` в Claude Code внутри мета-репо). Скрипт спросит методологию и папку, скопирует всё вместе со скрытыми файлами, при непустой папке покажет, что перезапишется, и спросит подтверждение (перезаписываемое уйдёт в бэкап `.methodology-backup-<дата>/`), предложит `git init`. Тогда переходи сразу к Шагу 2.
+
 ```bash
 # 1. Распакуй архив (любой из двух — что удобнее)
 tar -xzf methodology-seed.tar.gz   # для Linux/macOS
@@ -197,7 +199,7 @@ Phase 0: Discovery   →   /adopt-architecture   →   Phase 1: Stack   →   о
 - **`retrospectives/`** — общекомандные ретро **после релиза** (`YYYY-MM-DD-release-vX.Y.Z.md`, одна на релиз). Личные посессионные ретро не коммитятся.
 - **`playbooks/`** — универсальные процедуры команд (читаются любым AI).
 - **`.claude/`** — тонкие skill-обёртки для Claude Code + сгенерированные настройки.
-- **`scripts/`** — трёхуровневый CI (`ci-fast`/`ci-push`/`ci-deep` + фасад `local-ci`), `validate-links`, `rename-doc`, `sync-claude-md`, генераторы (`gen-claude-deny`, `gen-cursor-rules`, `gen-copilot-instructions`, `build-adr-index`, `build-changelog`), guard-ы (`pre-push-guard`, `stop-checklist`), `dora-collect`, `autopilot-*` хуки.
+- **`scripts/`** — трёхуровневый CI (`ci-fast`/`ci-push`/`ci-deep` + фасад `local-ci`), `validate-links`, `rename-doc`, `sync-claude-md`, генераторы (`gen-claude-deny`, `gen-cursor-rules`, `gen-copilot-instructions`, `build-adr-index`, `build-changelog`), guard-ы (`pre-push-guard`, `stop-checklist`, `gate-ledger`), `dora-collect`, `autopilot-*` хуки.
 
 Папки с кодом (`backend/`, `frontend/`, `src/` и т.д.) появляются на `/adopt-stack`.
 
@@ -384,7 +386,7 @@ playbooks/<name>.md            ← Источник правды (обычный
 | `AGENTS.md` | | ✓ (open standard, читают многие) |
 | `playbooks/*.md` | | ✓ (обычный Markdown) |
 | `METHODOLOGY.md`, `README.md`, `docs/` | | ✓ |
-| `scripts/*` (ci-fast/ci-push/ci-deep + local-ci, validate-links, rename-doc, sync-claude-md, gen-*, build-*, dora-collect, pre-push-guard, stop-checklist, autopilot-*) | | ✓ (bash/python) |
+| `scripts/*` (ci-fast/ci-push/ci-deep + local-ci, validate-links, rename-doc, sync-claude-md, gen-*, build-*, dora-collect, pre-push-guard, stop-checklist, gate-ledger, autopilot-*) | | ✓ (bash/python) |
 | `.pre-commit-config.yaml` | | ✓ |
 | `.gitignore` | | ✓ |
 
@@ -394,7 +396,8 @@ playbooks/<name>.md            ← Источник правды (обычный
 
 `security/dangerous-commands.md` — единый источник правды:
 - **Любой AI** (Codex, Cursor, DeepSeek, Minimax, и т.п.) читает этот файл по ссылке из `AGENTS.md §4.4` и соблюдает правила добровольно.
-- **Claude Code** дополнительно получает машиночитаемый `.claude/settings.json`, в который правила запеканы как `permissions.deny` и `permissions.ask`. Это даёт **жёсткую блокировку**, а не «доброжелательное соблюдение».
+- **Claude Code** дополнительно получает машиночитаемый `.claude/settings.json`, в который правила запеканы как `permissions.deny`, `permissions.ask` и `permissions.allow`. Это даёт **жёсткую блокировку**, а не «доброжелательное соблюдение».
+- **Принцип «граница проекта»** решает, что куда попадает: внутри проекта (файлы, локальный git, скрипты, зависимости из манифеста) AI действует без подтверждений, а `ask` — только для выхода за границу (удалённые системы, системный уровень, другие пути). Правило `ask` в Claude Code спрашивает в **любом** режиме, даже в auto, поэтому внутрипроектных операций в нём нет. Режим разрешений сессии (рекомендуется auto) выбирает пользователь, а не проект: `defaultMode` в проектный `settings.json` не пишется.
 - **Генератор** `scripts/gen-claude-deny.sh` пересобирает `.claude/settings.json` из источника автоматически на каждом pre-commit. CI проверяет синхронизацию.
 - **Git-уровневые защиты** (`scripts/pre-push-guard.sh`) работают независимо от любого AI: блокируют force-push в `main`, грязный рабочий каталог, расхождение `.claude/settings.json` с источником.
 

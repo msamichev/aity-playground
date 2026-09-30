@@ -71,7 +71,9 @@ case "$CURRENT_BRANCH" in
     ;;
 esac
 
-if ! echo "$CURRENT_BRANCH" | grep -qE '^(feature|bugfix|hotfix|chore|docs)/'; then
+# grep без -q: под `set -o pipefail` ранний выход grep убивает echo сигналом SIGPIPE
+# и проверка молча инвертируется (тот же класс бага, что чинили в stop-checklist.sh).
+if ! echo "$CURRENT_BRANCH" | grep -E '^(feature|bugfix|hotfix|chore|docs)/' >/dev/null; then
   {
     echo "❌ autopilot-preflight: имя ветки '$CURRENT_BRANCH' не соответствует паттерну AGENTS.md §4.3."
     echo "   Ожидается: feature/<ID>-slug | bugfix/<ID>-slug | hotfix/<ID>-slug | chore/<slug> | docs/<slug>."

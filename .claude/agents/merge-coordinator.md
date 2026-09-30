@@ -110,15 +110,31 @@ git rev-parse --abbrev-ref HEAD
 ### Что хорошо
 - 1-2 строки. Пропусти секцию, если нечего отметить.
 
-### Решение
-МОЖНО ОТКРЫВАТЬ MR / ЕСТЬ БЛОКЕРЫ
+### Решение: ОДОБРЕНО | ВЕРНУТЬ В РАБОТУ | ПРОПУЩЕНО
 ```
 
-«ЕСТЬ БЛОКЕРЫ» — только если есть пункты в разделе «Блокеры». Suggest-замечания → «МОЖНО ОТКРЫВАТЬ MR».
+«ВЕРНУТЬ В РАБОТУ» — только если есть пункты в разделе «Блокеры». Suggest-замечания → «ОДОБРЕНО»
+(в этом гейте «ОДОБРЕНО» читается как «можно открывать MR»). «ПРОПУЩЕНО» — если гейт неприменим
+(например, работа идёт не в feature-ветке), с причиной.
 
 ## Лимит итераций
 
 Если основная сессия возвращается к тебе с теми же блокерами третий раз — добавь `### Эскалация` с предложением спросить пользователя. `maxTurns: 2` для цикла Coordinator↔Coder; третий раунд = эскалация.
+
+## Запись вердикта в реестр прогонов
+
+Отчёт нужен человеку, но его **факт** должен быть виден машине. Поэтому основная сессия,
+получив твой отчёт, записывает вердикт:
+
+```bash
+<твой отчёт> | scripts/gate-ledger.sh record merge-coordinator approved   # approved | rework | skipped
+```
+
+Соответствие: `ОДОБРЕНО` → `approved`, `ВЕРНУТЬ В РАБОТУ` → `rework`, `ПРОПУЩЕНО` → `skipped`.
+Запись машиной не принуждается (область этого гейта — состояние ветки, а не staged diff), но `/open-mr` читает её как часть пред-MR контекста.
+
+Хэш области проверки считает только скрипт — сам его не вычисляй и в отчёт не вставляй.
+Контракт целиком — [playbooks/lifecycle.md](../../playbooks/lifecycle.md), раздел «Реестр гейтов».
 
 ## Связки
 
@@ -127,3 +143,4 @@ git rev-parse --abbrev-ref HEAD
 - [playbooks/full-ahead.md](../../playbooks/full-ahead.md) — в autonomous mode вызывается как 4.4 (после security-auditor)
 - [мета-ADR `20260520-1700-autonomous-mode-with-readonly-subagents`](https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260520-1700-autonomous-mode-with-readonly-subagents.md) — вводит концепцию read-only subagent'ов
 - [мета-ADR `20260521-1100-team-ai-methodology-on-top-of-solo-ai`](https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260521-1100-team-ai-methodology-on-top-of-solo-ai.md) §C Follow-ups — где этот subagent был запланирован
+- [playbooks/lifecycle.md](../../playbooks/lifecycle.md) — реестр гейтов и единый формат вердикта

@@ -93,7 +93,9 @@ scripts/ci-push.sh
 - Использование `eval`, `exec`, `subprocess`, `os.system`, `pickle.loads`, `yaml.load` без `safe_load`.
 - Изменения в `security/dangerous-commands.md` или `.claude/settings.json`.
 
-Если ни одно условие не сработало — `security-auditor` пропускается до `/release`.
+Ту же эвристику детерминированно считает `scripts/gate-ledger.sh required` — в autonomous mode
+ориентируйся на его вывод, а не на глазомер. Если ни одно условие не сработало —
+`security-auditor` пропускается до релиза.
 
 Если запускается:
 - Subagent возвращает отчёт с классификацией Sev1/Sev2/Sev3.
@@ -111,11 +113,29 @@ scripts/ci-push.sh
 - Наличие фрагмента `changelogs/unreleased/<ID>-<slug>.md` для пользовательских изменений.
 - Имя файла плана с ID задачи.
 
-Если **ЕСТЬ БЛОКЕРЫ** — основная сессия применяет фиксы (rebase, переименование ADR, создание changelog-фрагмента) и повторяет. `maxTurns: 2`; третий раунд — эскалация.
+Если **ВЕРНУТЬ В РАБОТУ** — основная сессия применяет фиксы (rebase, переименование ADR, создание changelog-фрагмента) и повторяет. `maxTurns: 2`; третий раунд — эскалация.
 
-Если **МОЖНО ОТКРЫВАТЬ MR** — переходи к 4.5.
+Если **ОДОБРЕНО** — переходи к 4.5.
 
-#### 4.5. Проверка критерия приёмки
+#### 4.5. Запись вердиктов в реестр прогонов
+
+После каждого гейта — сразу, не откладывая до конца шага — запиши вердикт:
+
+```bash
+<отчёт субагента> | scripts/gate-ledger.sh record <гейт> approved   # approved | rework | skipped
+```
+
+Это не бухгалтерия, а условие прохода: pre-commit хук `gate-ledger` не пропустит коммит, если
+отчёта нет либо он про другой diff. Порядок и формат — [lifecycle](lifecycle.md), раздел
+«Реестр гейтов».
+
+Какие гейты обязательны именно для этого diff'а, скажет сам скрипт:
+
+```bash
+scripts/gate-ledger.sh required
+```
+
+#### 4.6. Проверка критерия приёмки
 
 Если в `plans/<feature>.md` есть секция `## Критерий приёмки` (markdown checklist) — пройдись по пунктам, отметь выполненные (`[x]`). Если есть невыполненный — цикл не завершён, возвращайся к Шагу 1.
 
@@ -127,6 +147,7 @@ scripts/ci-push.sh
 - `scripts/validate-links.sh` зелёный.
 - gitleaks по staged-файлам чисто.
 - Все пункты `## Критерий приёмки` в активном плане отмечены `[x]`.
+- Отчёты блокирующих гейтов свежие (совпадают с текущим staged diff).
 
 Если чеклист красный — autonomous mode помечает фичу **как не выполненную**, цикл не закрывает, и докладывает пользователю.
 
@@ -186,6 +207,8 @@ Self-review checklist выделен в отдельный [`playbooks/self-revi
 - [save-all playbook](save-all.md) — простой push в feature-ветку без полного цикла
 - [autonomous-mode playbook](autonomous-mode.md) — флаги, контракт и эскалации
 - [plan playbook](plan.md) — где формализуется критерий приёмки, используемый в Шаге 4.5
+- [../scripts/gate-ledger.sh](../scripts/gate-ledger.sh) — запись вердиктов гейтов
+- [lifecycle playbook](lifecycle.md) — реестр гейтов: механизмы, триггеры, артефакты
 - [.claude/agents/code-reviewer.md](../.claude/agents/code-reviewer.md) — Шаг 4.1
 - [.claude/agents/test-runner.md](../.claude/agents/test-runner.md) — Шаг 4.2
 - [.claude/agents/security-auditor.md](../.claude/agents/security-auditor.md) — Шаг 4.3

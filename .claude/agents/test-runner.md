@@ -75,8 +75,7 @@ def test_<scenario>():
     ...
 ```
 
-### Решение
-ОДОБРЕНО / ВЕРНУТЬ В РАБОТУ / ПРОПУЩЕНО
+### Решение: ОДОБРЕНО | ВЕРНУТЬ В РАБОТУ | ПРОПУЩЕНО
 ```
 
 «ВЕРНУТЬ В РАБОТУ» — если есть падения, или для `/release` нет тестов на новую фичу.
@@ -85,8 +84,24 @@ def test_<scenario>():
 
 Цикл Tester↔Coder ограничен 2 раундами. Если третий раз падает тот же тест — добавь `### Эскалация` с предложением спросить пользователя.
 
+## Запись вердикта в реестр прогонов
+
+Отчёт нужен человеку, но его **факт** должен быть виден машине. Поэтому основная сессия,
+получив твой отчёт, записывает вердикт:
+
+```bash
+<твой отчёт> | scripts/gate-ledger.sh record test-runner approved   # approved | rework | skipped
+```
+
+Соответствие: `ОДОБРЕНО` → `approved`, `ВЕРНУТЬ В РАБОТУ` → `rework`, `ПРОПУЩЕНО` → `skipped`.
+Эта запись — то, что проверяет машина: pre-commit хук `gate-ledger` не пропустит коммит, если отчёта нет либо он про другой diff.
+
+Хэш области проверки считает только скрипт — сам его не вычисляй и в отчёт не вставляй.
+Контракт целиком — [playbooks/lifecycle.md](../../playbooks/lifecycle.md), раздел «Реестр гейтов».
+
 ## Связки
 
 - [AGENTS.md](../../AGENTS.md) §1 — стек и команды
 - [playbooks/full-ahead.md](../../playbooks/full-ahead.md) — где этот subagent вызывается
 - [мета-ADR `20260520-1700-autonomous-mode-with-readonly-subagents`](https://github.com/msamichev/methodology-ai/blob/main/docs/adr/20260520-1700-autonomous-mode-with-readonly-subagents.md) — вводит этот subagent
+- [playbooks/lifecycle.md](../../playbooks/lifecycle.md) — реестр гейтов и единый формат вердикта
